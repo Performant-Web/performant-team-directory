@@ -1,0 +1,38 @@
+<?php
+/**
+ * Plugin Name:       Performant Team Directory
+ * Description:       A fast, accessible team page: staff with photo, role and contact details, in a grid or list, filtered by department. No slider.
+ * Version:           0.1.0
+ * Requires at least: 6.8
+ * Requires PHP:      8.0
+ * Author:            Performant
+ * Author URI:        https://performantweb.com/
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       performant-team-directory
+ *
+ * @package Performant\TeamDirectory
+ */
+
+// This file must parse on old PHP so the requirement check can run: no PHP 8 syntax here.
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'PERFTEAM_VERSION', '0.1.0' );
+define( 'PERFTEAM_FILE', __FILE__ );
+define( 'PERFTEAM_DIR', __DIR__ );
+
+require_once __DIR__ . '/src/Requirements.php';
+
+if ( ! Performant\TeamDirectory\Requirements::are_met( PHP_VERSION, get_bloginfo( 'version' ) ) ) {
+	// The message is translated at display time (translations can't load this early), on the Plugins screen only.
+	add_action( 'admin_notices', array( 'Performant\\TeamDirectory\\Requirements', 'render_notice' ) );
+	return;
+}
+
+require_once __DIR__ . '/src/Autoloader.php';
+Performant\TeamDirectory\Autoloader::register( __DIR__ . '/src' );
+
+add_action( 'plugins_loaded', array( Performant\TeamDirectory\Plugin::class, 'boot' ) );
