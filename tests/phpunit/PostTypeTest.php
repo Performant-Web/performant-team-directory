@@ -114,15 +114,71 @@ class PostTypeTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'ada@example.com', wp_json_encode( $items ) );
 	}
 
-	public function test_single_protected_member_is_not_given_to_a_visitor() {
-		$args     = array(
-			'post_password' => 'secret',
-			'post_excerpt'  => 'Hidden',
+	/**
+	 * A visitor's single-item response for a member, with optional request params.
+	 *
+	 * @param int                  $id     The member's post ID.
+	 * @param array<string, mixed> $params Request parameters, e.g. a password.
+	 * @return array{status: int, data: array}
+	 */
+	private function visitor_single( int $id, array $params = array() ): array {
+		$request = new WP_REST_Request( 'GET', '/wp/v2/perfteam_member/' . $id );
+		foreach ( $params as $key => $value ) {
+			$request->set_param( $key, $value );
+		}
+		$response = rest_do_request( $request );
+		$data     = (array) rest_get_server()->response_to_data( $response, false );
+		unset( $data['_links'] );
+		return array(
+			'status' => $response->get_status(),
+			'data'   => $data,
 		);
-		$id       = $this->member( $args );
-		$response = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/perfteam_member/' . $id ) );
-		$data     = rest_get_server()->response_to_data( $response, false );
-		$this->assertStringNotContainsString( 'Hidden', wp_json_encode( $data ) );
+	}
+
+	public function test_single_protected_member_is_not_given_to_a_visitor() {
+		$id = $this->member(
+			array(
+				'post_password' => 'secret',
+				'post_title'    => 'Hidden Name',
+				'post_excerpt'  => 'Hidden',
+			)
+		);
+
+		foreach ( array( array(), array( 'password' => 'secret' ) ) as $params ) {
+			$result = $this->visitor_single( $id, $params );
+			$this->assertSame( 404, $result['status'] );
+			$this->assertSame( 'rest_post_invalid_id', $result['data']['code'] );
+			$this->assertArrayNotHasKey( 'id', $result['data'] );
+			$this->assertArrayNotHasKey( 'title', $result['data'] );
+			$this->assertStringNotContainsString( 'Hidden', wp_json_encode( $result['data'] ) );
+		}
+	}
+
+	public function test_single_unprotected_member_is_given_to_a_visitor_with_public_fields() {
+		$id     = $this->member(
+			array(
+				'post_title'   => 'Ada',
+				'post_excerpt' => 'Hi',
+			)
+		);
+		$result = $this->visitor_single( $id );
+
+		$this->assertSame( 200, $result['status'] );
+		$this->assertEqualsCanonicalizing( array( 'id', 'title', 'excerpt', 'featured_media', 'menu_order', 'perfteam_dept' ), array_keys( $result['data'] ) );
+	}
+
+	public function test_single_protected_member_is_given_to_a_user_who_can_edit_posts() {
+		$id = $this->member(
+			array(
+				'post_password' => 'secret',
+				'post_title'    => 'Editor View',
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+
+		$result = $this->visitor_single( $id );
+		$this->assertSame( 200, $result['status'] );
+		$this->assertSame( $id, $result['data']['id'] );
 	}
 
 	public function test_member_without_department_and_with_two() {
