@@ -7,6 +7,8 @@
 
 namespace Performant\TeamDirectory;
 
+use WP_Error;
+use WP_REST_Request;
 use WP_REST_Response;
 
 /**
@@ -29,6 +31,7 @@ final class PostType {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_filter( 'rest_' . self::POST_TYPE . '_query', array( __CLASS__, 'rest_query' ), 10, 1 );
 		add_filter( 'rest_prepare_' . self::POST_TYPE, array( __CLASS__, 'rest_prepare' ), 10, 1 );
+		add_filter( 'rest_request_before_callbacks', array( __CLASS__, 'guard_protected_single' ), 10, 3 );
 	}
 
 	/**
@@ -93,6 +96,31 @@ final class PostType {
 			$args['has_password'] = false;
 		}
 		return $args;
+	}
+
+	/**
+	 * Refuse a password-protected member on the single-item route for a visitor.
+	 *
+	 * The collection route is already filtered by rest_query(). The single route is not, so
+	 * a visitor gets the same 404 as for a missing id, and cannot tell the two apart.
+	 *
+	 * @param mixed           $response The response so far, or null.
+	 * @param mixed           $handler  The matched route handler.
+	 * @param WP_REST_Request $request  The request.
+	 * @return mixed
+	 */
+	public static function guard_protected_single( $response, $handler, $request ) {
+		if ( null !== $response || 'GET' !== $request->get_method() || current_user_can( 'edit_posts' ) ) {
+			return $response;
+		}
+		if ( ! preg_match( '#^/wp/v2/' . self::POST_TYPE . '/(\d+)$#', $request->get_route(), $matches ) ) {
+			return $response;
+		}
+		$post = get_post( (int) $matches[1] );
+		if ( $post && self::POST_TYPE === $post->post_type && '' !== $post->post_password ) {
+			return new WP_Error( 'rest_post_invalid_id', __( 'Invalid post ID.', 'performant-team-directory' ), array( 'status' => 404 ) );
+		}
+		return $response;
 	}
 
 	/**

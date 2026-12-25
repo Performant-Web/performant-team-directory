@@ -32,6 +32,7 @@ If you tick "Delete all data when the plugin is deleted", deleting the plugin al
 == Changelog ==
 
 = 0.1.0 =
+* The REST API no longer returns a password-protected member to a visitor on the single-item route; it returns the same 404 as a missing member.
 * The Team Directory block: grid or list, department filter, no front-end script.
 * In development.
 * The Details box on the member screen: role, email, phone and links.
