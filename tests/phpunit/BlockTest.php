@@ -7,6 +7,7 @@
 
 namespace Performant\TeamDirectory\Tests;
 
+use Performant\TeamDirectory\Render\Block;
 use WP_Block_Type_Registry;
 use WP_UnitTestCase;
 
@@ -17,7 +18,6 @@ class BlockTest extends WP_UnitTestCase {
 
 	public function tear_down() {
 		unset( $_GET['perfteam_dept'] );
-		remove_all_filters( 'perfteam_is_editor_render' );
 		remove_all_filters( 'perfteam_max_members' );
 		wp_set_current_user( 0 );
 		parent::tear_down();
@@ -38,6 +38,11 @@ class BlockTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * The block as a visitor's page prints it, through the registered render callback.
+	 *
+	 * @param array<string,mixed> $attrs Saved attributes.
+	 */
 	private function block( array $attrs = array() ): string {
 		return render_block(
 			array(
@@ -48,6 +53,15 @@ class BlockTest extends WP_UnitTestCase {
 				'innerContent' => array(),
 			)
 		);
+	}
+
+	/**
+	 * The block as the editor's server-side preview prints it.
+	 *
+	 * @param array<string,mixed> $attrs Saved attributes.
+	 */
+	private function editor_block( array $attrs = array() ): string {
+		return Block::render_for( $attrs, true );
 	}
 
 	public function test_three_members_one_ul_three_li_three_h3() {
@@ -76,17 +90,20 @@ class BlockTest extends WP_UnitTestCase {
 
 	public function test_unknown_department() {
 		$this->members( 2 );
-		$this->assertSame( '', $this->block( array( 'department' => 'nope' ) ) );
-		add_filter( 'perfteam_is_editor_render', '__return_true' );
-		$this->assertStringContainsString( 'No department by that name', $this->block( array( 'department' => 'nope' ) ) );
+		$this->assertSame( '', Block::render_for( array( 'department' => 'nope' ), false ) );
+		$this->assertStringContainsString( 'No department by that name', $this->editor_block( array( 'department' => 'nope' ) ) );
 	}
 
 	public function test_no_members() {
-		$this->assertSame( '', $this->block() );
-		add_filter( 'perfteam_is_editor_render', '__return_true' );
-		$html = $this->block();
+		$this->assertSame( '', Block::render_for( array(), false ) );
+		$html = $this->editor_block();
 		$this->assertStringContainsString( 'No team members yet', $html );
 		$this->assertStringContainsString( 'post-new.php?post_type=perfteam_member', $html );
+	}
+
+	public function test_empty_states_print_nothing_on_a_normal_request() {
+		$this->assertSame( '', $this->block( array( 'department' => 'nope' ) ) );
+		$this->assertSame( '', $this->block() );
 	}
 
 	public function test_cut_note_for_administrator_only() {
