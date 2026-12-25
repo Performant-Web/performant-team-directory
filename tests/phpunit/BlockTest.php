@@ -7,6 +7,7 @@
 
 namespace Performant\TeamDirectory\Tests;
 
+use WP_Block_Type_Registry;
 use WP_UnitTestCase;
 
 /**
@@ -136,5 +137,15 @@ class BlockTest extends WP_UnitTestCase {
 		$this->assertCount( 20, $m[0] );
 		$eager = array_filter( $m[0], static fn( $tag ) => false === strpos( $tag, 'loading="lazy"' ) );
 		$this->assertLessThanOrEqual( 1, count( $eager ) );
+	}
+
+	public function test_only_an_editor_script_is_registered() {
+		$type = WP_Block_Type_Registry::get_instance()->get_registered( 'performant/team-directory' );
+		$this->assertNotEmpty( $type->editor_script_handles );
+		$this->assertEmpty( $type->view_script_handles );
+		$this->assertEmpty( $type->script_handles );
+		$deps = wp_scripts()->registered[ $type->editor_script_handles[0] ]->deps;
+		$this->assertContains( 'wp-server-side-render', $deps );
+		$this->assertContains( 'wp-block-editor', $deps );
 	}
 }
