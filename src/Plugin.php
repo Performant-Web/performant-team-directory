@@ -28,6 +28,8 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		PostType::init();
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
