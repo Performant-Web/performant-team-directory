@@ -23,5 +23,6 @@
 		"color": { "background": true, "text": true },
 		"spacing": { "margin": true, "padding": true }
 	},
+	"editorScript": "file:./editor.js",
 	"style": "file:./style.css"
 }
