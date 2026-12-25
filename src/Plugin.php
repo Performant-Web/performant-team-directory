@@ -31,6 +31,7 @@ final class Plugin {
 		PostType::init();
 		Admin\DetailsBox::init();
 		Admin\Columns::init();
+		Render\Block::init();
 
 		/**
 		 * Fires once the plugin has booted.

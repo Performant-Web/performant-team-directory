@@ -1,0 +1,140 @@
+<?php
+/**
+ * The Team Directory block.
+ *
+ * @package Performant\TeamDirectory
+ */
+
+namespace Performant\TeamDirectory\Tests;
+
+use WP_UnitTestCase;
+
+/**
+ * Covers src/Render/Block.php.
+ */
+class BlockTest extends WP_UnitTestCase {
+
+	public function tear_down() {
+		unset( $_GET['perfteam_dept'] );
+		remove_all_filters( 'perfteam_is_editor_render' );
+		remove_all_filters( 'perfteam_max_members' );
+		wp_set_current_user( 0 );
+		parent::tear_down();
+	}
+
+	private function members( int $n, string $dept = '' ): void {
+		for ( $i = 1; $i <= $n; $i++ ) {
+			$id = self::factory()->post->create(
+				array(
+					'post_type'   => 'perfteam_member',
+					'post_status' => 'publish',
+					'post_title'  => sprintf( 'Member %03d', $i ),
+				)
+			);
+			if ( '' !== $dept ) {
+				wp_set_object_terms( $id, $dept, 'perfteam_dept' );
+			}
+		}
+	}
+
+	private function block( array $attrs = array() ): string {
+		return render_block(
+			array(
+				'blockName'    => 'performant/team-directory',
+				'attrs'        => $attrs,
+				'innerBlocks'  => array(),
+				'innerHTML'    => '',
+				'innerContent' => array(),
+			)
+		);
+	}
+
+	public function test_three_members_one_ul_three_li_three_h3() {
+		$this->members( 3 );
+		$html = $this->block();
+		$this->assertSame( 1, preg_match_all( '/<ul class="perfteam perfteam--grid"/', $html ) );
+		$this->assertSame( 3, preg_match_all( '/<li class="perfteam__member"/', $html ) );
+		$this->assertSame( 3, preg_match_all( '/<h3 /', $html ) );
+		$this->assertStringContainsString( '--perfteam-columns:3', $html );
+	}
+
+	public function test_list_has_no_columns_style() {
+		$this->members( 2 );
+		$html = $this->block( array( 'layout' => 'list' ) );
+		$this->assertStringContainsString( 'perfteam--list', $html );
+		$this->assertStringNotContainsString( '--perfteam-columns', $html );
+	}
+
+	public function test_bad_columns_fall_back_to_three() {
+		$this->members( 1 );
+		foreach ( array( 6, 0 ) as $bad ) {
+			$this->assertStringContainsString( '--perfteam-columns:3', $this->block( array( 'columns' => $bad ) ) );
+		}
+		$this->assertStringContainsString( '--perfteam-columns:5', $this->block( array( 'columns' => 5 ) ) );
+	}
+
+	public function test_unknown_department() {
+		$this->members( 2 );
+		$this->assertSame( '', $this->block( array( 'department' => 'nope' ) ) );
+		add_filter( 'perfteam_is_editor_render', '__return_true' );
+		$this->assertStringContainsString( 'No department by that name', $this->block( array( 'department' => 'nope' ) ) );
+	}
+
+	public function test_no_members() {
+		$this->assertSame( '', $this->block() );
+		add_filter( 'perfteam_is_editor_render', '__return_true' );
+		$html = $this->block();
+		$this->assertStringContainsString( 'No team members yet', $html );
+		$this->assertStringContainsString( 'post-new.php?post_type=perfteam_member', $html );
+	}
+
+	public function test_cut_note_for_administrator_only() {
+		$this->members( 120 );
+		$this->assertSame( 100, preg_match_all( '/<li class="perfteam__member"/', $this->block() ) );
+		$this->assertStringNotContainsString( 'perfteam_max_members', $this->block() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$html = $this->block();
+		$this->assertStringContainsString( 'Showing the first 100 team members', $html );
+		$this->assertStringContainsString( 'perfteam_max_members', $html );
+	}
+
+	public function test_block_twice() {
+		$this->members( 2 );
+		$this->assertSame( 2, substr_count( $this->block() . $this->block(), '<ul class="perfteam ' ) );
+	}
+
+	public function test_filter_applies_only_when_shown() {
+		$this->members( 2, 'Sales' );
+		$this->members( 3, 'Dev' );
+		$_GET['perfteam_dept'] = 'sales';
+		$on                    = $this->block( array( 'showFilter' => true ) );
+		$this->assertSame( 2, preg_match_all( '/<li class="perfteam__member"/', $on ) );
+		$this->assertStringContainsString( 'perfteam-filter', $on );
+		$off = $this->block();
+		$this->assertSame( 5, preg_match_all( '/<li class="perfteam__member"/', $off ) );
+		$this->assertStringNotContainsString( 'perfteam-filter', $off );
+		$_GET['perfteam_dept'] = 'nope';
+		$this->assertSame( 5, preg_match_all( '/<li class="perfteam__member"/', $this->block( array( 'showFilter' => true ) ) ) );
+	}
+
+	public function test_only_first_image_may_skip_lazy() {
+		$this->members( 20 );
+		$ids = get_posts(
+			array(
+				'post_type'   => 'perfteam_member',
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			)
+		);
+		foreach ( $ids as $id ) {
+			$file = get_temp_dir() . 'perfteam-b-' . $id . '.jpg';
+			imagejpeg( imagecreatetruecolor( 800, 800 ), $file );
+			set_post_thumbnail( $id, self::factory()->attachment->create_upload_object( $file ) );
+		}
+		$html = $this->block();
+		preg_match_all( '/<img [^>]*>/', $html, $m );
+		$this->assertCount( 20, $m[0] );
+		$eager = array_filter( $m[0], static fn( $tag ) => false === strpos( $tag, 'loading="lazy"' ) );
+		$this->assertLessThanOrEqual( 1, count( $eager ) );
+	}
+}
