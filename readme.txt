@@ -30,4 +30,5 @@ If you tick "Delete all data when the plugin is deleted", deleting the plugin al
 = 0.1.0 =
 * In development.
 * The Details box on the member screen: role, email, phone and links.
+* The member list shows a photo, role and order column; order is sortable.
 * Lifecycle: version stamp, deactivation that deletes nothing, and uninstall.
