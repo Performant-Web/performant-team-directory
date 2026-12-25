@@ -31,6 +31,9 @@ final class Plugin {
 		PostType::init();
 		Admin\DetailsBox::init();
 		Admin\Columns::init();
+		if ( is_admin() ) {
+			Admin\Settings::init();
+		}
 		Render\Block::init();
 
 		/**

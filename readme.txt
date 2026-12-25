@@ -13,6 +13,8 @@ A fast, accessible team page: staff with photo, role and contact details, in a g
 
 Performant Team Directory is in development and not yet released.
 
+Team Members → Settings has one checkbox: whether deleting the plugin also deletes your team.
+
 = The Team Directory block =
 
 Add the "Team Directory" block to any page. Settings: layout (grid or list), members per line (1 to 5, grid only), department, order (your own order, or by name), show bio, show contact details, show the department filter, and the heading level for names (2 to 4). The filter is made of plain links and needs no JavaScript. A list shows up to 100 members; administrators see a note when it is cut. The stylesheet loads only on pages that have the block.
@@ -27,11 +29,12 @@ A team page shows personal details. Get each person's agreement before you publi
 
 By default, nothing is lost: deleting the plugin removes only its own settings (the "delete data" setting, the version stamp and cached values). Your members, departments and their details stay in the database, so installing the plugin again brings them back.
 
-If you tick "Delete all data when the plugin is deleted", deleting the plugin also removes every team member (in any status, including drafts and trash), every department, and all members' details. Photos stay in your Media Library either way.
+If you tick "When the plugin is deleted, also delete the team members, departments and settings" under Team Members → Settings, deleting the plugin also removes every team member (in any status, including drafts and trash), every department, and all members' details. Photos stay in your Media Library either way.
 
 == Changelog ==
 
 = 0.1.0 =
+* Team Members → Settings: one checkbox, whether deleting the plugin also deletes your team; and a suggested text for your privacy policy.
 * The REST API no longer returns a password-protected member to a visitor on the single-item route; it returns the same 404 as a missing member.
 * The Team Directory block: grid or list, department filter, no front-end script.
 * In development.

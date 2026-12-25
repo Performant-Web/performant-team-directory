@@ -1,0 +1,181 @@
+<?php
+/**
+ * Team Members → Settings: F7's checkbox and the privacy-policy text.
+ *
+ * @package Performant\TeamDirectory
+ */
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- Tests look at the options table directly.
+
+namespace Performant\TeamDirectory\Tests;
+
+use Performant\TeamDirectory\Admin\Settings;
+use WP_UnitTestCase;
+
+/**
+ * Covers src/Admin/Settings.php.
+ */
+class SettingsTest extends WP_UnitTestCase {
+
+	private const PARENT = 'edit.php?post_type=perfteam_member';
+
+	public function set_up() {
+		parent::set_up();
+		set_current_screen( 'dashboard' );
+		// Plugin::boot() ran before the test screen existed, so hook in as the admin would.
+		Settings::init();
+		Settings::register();
+		delete_option( Settings::OPTION );
+	}
+
+	public function tear_down() {
+		global $submenu, $_registered_pages;
+		unset( $submenu[ self::PARENT ] );
+		$_registered_pages = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		unregister_setting( Settings::GROUP, Settings::OPTION );
+		remove_all_filters( 'perfteam_capability' );
+		set_current_screen( 'front' );
+		parent::tear_down();
+	}
+
+	private function log_in( string $role ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+	}
+
+	/**
+	 * What options.php does with the form: check the group's capability, then update each option
+	 * with the posted value, null when the box was unticked.
+	 *
+	 * @param mixed $posted The posted value.
+	 */
+	private function save( $posted ): bool {
+		$capability = apply_filters( 'option_page_capability_' . Settings::GROUP, 'manage_options' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		if ( ! current_user_can( $capability ) ) {
+			return false;
+		}
+		update_option( Settings::OPTION, $posted );
+		return true;
+	}
+
+	private function autoload_column(): string {
+		global $wpdb;
+		return (string) $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", Settings::OPTION ) );
+	}
+
+	public function test_ticked_box_stores_true_without_autoload() {
+		$this->log_in( 'administrator' );
+
+		$this->assertTrue( $this->save( '1' ) );
+
+		$this->assertTrue( (bool) get_option( Settings::OPTION ) );
+		$this->assertContains( $this->autoload_column(), array( 'no', 'off' ) );
+		wp_cache_delete( 'alloptions', 'options' );
+		$this->assertArrayNotHasKey( Settings::OPTION, wp_load_alloptions() );
+	}
+
+	public function test_unticked_box_stores_false_without_autoload() {
+		$this->log_in( 'administrator' );
+		$this->save( '1' );
+
+		$this->assertTrue( $this->save( null ) );
+
+		$this->assertFalse( (bool) get_option( Settings::OPTION ) );
+		$this->assertContains( $this->autoload_column(), array( 'no', 'off' ) );
+	}
+
+	public function test_first_save_unticked_creates_the_option_without_autoload() {
+		$this->log_in( 'administrator' );
+
+		$this->save( null );
+
+		$this->assertFalse( (bool) get_option( Settings::OPTION ) );
+		$this->assertContains( $this->autoload_column(), array( 'no', 'off' ) );
+	}
+
+	public function test_editor_is_refused_the_screen_and_the_save() {
+		global $submenu;
+		$this->log_in( 'editor' );
+
+		Settings::menu();
+
+		$this->assertFalse( current_user_can( Settings::capability() ) );
+		$this->assertEmpty( wp_list_filter( $submenu[ self::PARENT ] ?? array(), array( 2 => Settings::SLUG ) ) );
+		$this->assertFalse( $this->save( '1' ) );
+		$this->assertFalse( get_option( Settings::OPTION ) );
+	}
+
+	public function test_capability_filter_lets_an_editor_in() {
+		$this->log_in( 'editor' );
+		add_filter( 'perfteam_capability', static fn() => 'edit_posts' );
+
+		$this->assertTrue( current_user_can( Settings::capability() ) );
+		$this->assertTrue( $this->save( '1' ) );
+		$this->assertTrue( (bool) get_option( Settings::OPTION ) );
+	}
+
+	public function test_submenu_is_under_the_post_type_and_nowhere_else() {
+		global $submenu;
+		$this->log_in( 'administrator' );
+
+		Settings::menu();
+
+		$parents = array();
+		foreach ( (array) $submenu as $parent => $items ) {
+			foreach ( $items as $item ) {
+				if ( Settings::SLUG === $item[2] ) {
+					$parents[] = $parent;
+					$this->assertSame( 'Settings', $item[0] );
+				}
+			}
+		}
+		$this->assertSame( array( self::PARENT ), $parents );
+	}
+
+	public function test_screen_reads_at_most_one_option() {
+		global $wpdb;
+		$this->log_in( 'administrator' );
+		$this->save( '1' );
+		wp_cache_delete( Settings::OPTION, 'options' );
+
+		$before = $wpdb->num_queries;
+		ob_start();
+		Settings::render();
+		$html = (string) ob_get_clean();
+
+		$this->assertLessThanOrEqual( 1, $wpdb->num_queries - $before );
+		$this->assertStringContainsString( 'When the plugin is deleted, also delete the team members, departments and settings', $html );
+		$this->assertStringContainsString( 'Photos stay in the Media Library.', $html );
+		$this->assertMatchesRegularExpression( '/<input type="checkbox" id="perfteam_delete_data" name="perfteam_delete_data" value="1"\s+checked=/', $html );
+	}
+
+	public function test_box_is_unticked_by_default() {
+		$this->log_in( 'administrator' );
+
+		ob_start();
+		Settings::field();
+		$html = (string) ob_get_clean();
+
+		$this->assertStringNotContainsString( 'checked', $html );
+	}
+
+	public function test_privacy_text_is_suggested_under_the_plugin_name() {
+		if ( ! class_exists( 'WP_Privacy_Policy_Content' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/class-wp-privacy-policy-content.php';
+		}
+		$property = new \ReflectionProperty( 'WP_Privacy_Policy_Content', 'policy_content' );
+		$property->setAccessible( true );
+		$property->setValue( null, array() );
+
+		// WordPress accepts the text only during admin_init, which is where init() hooks it.
+		global $wp_current_filter;
+		$wp_current_filter[] = 'admin_init'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		Settings::privacy_text();
+		array_pop( $wp_current_filter );
+
+		$content = $property->getValue();
+		$this->assertCount( 1, $content );
+		$this->assertSame( 'Performant Team Directory', $content[0]['plugin_name'] );
+		$this->assertStringContainsString( Settings::privacy_policy(), $content[0]['policy_text'] );
+		$this->assertStringContainsString( 'collects nothing from visitors: no cookies, no forms, no counters.', $content[0]['policy_text'] );
+	}
+}
