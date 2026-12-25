@@ -1,0 +1,116 @@
+<?php
+/**
+ * The member post type and the department taxonomy.
+ *
+ * @package Performant\TeamDirectory
+ */
+
+namespace Performant\TeamDirectory;
+
+use WP_REST_Response;
+
+/**
+ * Registers `perfteam_member` and `perfteam_dept` (SPEC §9), and keeps the REST API to published members' public basics (§6.6).
+ */
+final class PostType {
+
+	public const POST_TYPE = 'perfteam_member';
+	public const TAXONOMY  = 'perfteam_dept';
+
+	/**
+	 * The only fields a visitor gets from the REST API.
+	 */
+	private const PUBLIC_FIELDS = array( 'id', 'title', 'excerpt', 'featured_media', 'menu_order', self::TAXONOMY );
+
+	/**
+	 * Hook in.
+	 */
+	public static function init(): void {
+		add_action( 'init', array( __CLASS__, 'register' ) );
+		add_filter( 'rest_' . self::POST_TYPE . '_query', array( __CLASS__, 'rest_query' ), 10, 1 );
+		add_filter( 'rest_prepare_' . self::POST_TYPE, array( __CLASS__, 'rest_prepare' ), 10, 1 );
+	}
+
+	/**
+	 * Register the post type and the taxonomy.
+	 */
+	public static function register(): void {
+		register_post_type(
+			self::POST_TYPE,
+			array(
+				'labels'              => array(
+					'name'               => __( 'Team Members', 'performant-team-directory' ),
+					'singular_name'      => __( 'Team Member', 'performant-team-directory' ),
+					'add_new_item'       => __( 'Add team member', 'performant-team-directory' ),
+					'edit_item'          => __( 'Edit team member', 'performant-team-directory' ),
+					'new_item'           => __( 'New team member', 'performant-team-directory' ),
+					'view_item'          => __( 'View team member', 'performant-team-directory' ),
+					'search_items'       => __( 'Search team members', 'performant-team-directory' ),
+					'not_found'          => __( 'No members found', 'performant-team-directory' ),
+					'not_found_in_trash' => __( 'No members found in the trash', 'performant-team-directory' ),
+					'all_items'          => __( 'All team members', 'performant-team-directory' ),
+				),
+				'public'              => false,
+				'show_ui'             => true,
+				'show_in_rest'        => true,
+				'publicly_queryable'  => false,
+				'exclude_from_search' => true,
+				'has_archive'         => false,
+				'rewrite'             => false,
+				'capability_type'     => 'post',
+				'menu_icon'           => 'dashicons-groups',
+				'supports'            => array( 'title', 'excerpt', 'thumbnail', 'page-attributes' ),
+			)
+		);
+
+		register_taxonomy(
+			self::TAXONOMY,
+			self::POST_TYPE,
+			array(
+				'labels'            => array(
+					'name'          => __( 'Departments', 'performant-team-directory' ),
+					'singular_name' => __( 'Department', 'performant-team-directory' ),
+					'menu_name'     => __( 'Departments', 'performant-team-directory' ),
+				),
+				'hierarchical'      => false,
+				'public'            => false,
+				'show_ui'           => true,
+				'show_in_rest'      => true,
+				'show_admin_column' => true,
+				'rewrite'           => false,
+			)
+		);
+	}
+
+	/**
+	 * Visitors never get password-protected members.
+	 *
+	 * @param array<string, mixed> $args WP_Query arguments.
+	 * @return array<string, mixed>
+	 */
+	public static function rest_query( array $args ): array {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			$args['has_password'] = false;
+		}
+		return $args;
+	}
+
+	/**
+	 * Trim a visitor's response to the public basics.
+	 *
+	 * @param WP_REST_Response $response The response.
+	 * @return WP_REST_Response
+	 */
+	public static function rest_prepare( WP_REST_Response $response ): WP_REST_Response {
+		if ( current_user_can( 'edit_posts' ) ) {
+			return $response;
+		}
+		$response->set_data( array_intersect_key( (array) $response->get_data(), array_flip( self::PUBLIC_FIELDS ) ) );
+		foreach ( array_keys( $response->get_links() ) as $rel ) {
+			if ( ! in_array( $rel, array( 'self', 'collection' ), true ) ) {
+				$response->remove_link( $rel );
+			}
+		}
+		return $response;
+	}
+}
