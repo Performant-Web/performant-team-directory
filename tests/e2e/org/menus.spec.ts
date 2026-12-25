@@ -8,7 +8,14 @@ const PLUGIN = 'performant-team-directory/performant-team-directory';
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const MENU = 'edit.php?post_type=perfteam_member';
+const OURS: Entry[] = [
+	{ key: MENU, label: 'Team Members' },
+	{ key: `${ MENU } → ${ MENU }`, label: 'All team members' },
+	{ key: `${ MENU } → post-new.php?post_type=perfteam_member`, label: 'Add team member' },
+	{ key: `${ MENU } → edit-tags.php?taxonomy=perfteam_dept&post_type=perfteam_member`, label: 'Departments' },
+	{ key: `${ MENU } → ${ MENU }&page=perfteam-settings`, label: 'Settings' },
+];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );
