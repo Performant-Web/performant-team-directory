@@ -1,0 +1,27 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "performant/team-directory",
+	"title": "Team Directory",
+	"category": "widgets",
+	"icon": "groups",
+	"description": "Shows your team members as a grid or a list.",
+	"textdomain": "performant-team-directory",
+	"attributes": {
+		"layout": { "type": "string", "default": "grid" },
+		"columns": { "type": "number", "default": 3 },
+		"department": { "type": "string", "default": "" },
+		"orderBy": { "type": "string", "default": "manual" },
+		"showBio": { "type": "boolean", "default": true },
+		"showContact": { "type": "boolean", "default": true },
+		"showFilter": { "type": "boolean", "default": false },
+		"headingLevel": { "type": "number", "default": 3 }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"color": { "background": true, "text": true },
+		"spacing": { "margin": true, "padding": true }
+	},
+	"style": "file:./style.css"
+}

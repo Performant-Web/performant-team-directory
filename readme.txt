@@ -13,6 +13,10 @@ A fast, accessible team page: staff with photo, role and contact details, in a g
 
 Performant Team Directory is in development and not yet released.
 
+= The Team Directory block =
+
+Add the "Team Directory" block to any page. Settings: layout (grid or list), members per line (1 to 5, grid only), department, order (your own order, or by name), show bio, show contact details, show the department filter, and the heading level for names (2 to 4). The filter is made of plain links and needs no JavaScript. A list shows up to 100 members; administrators see a note when it is cut. The stylesheet loads only on pages that have the block.
+
 = Privacy =
 
 A team page shows personal details. Get each person's agreement before you publish their details. To remove a person's data, delete their member post.
@@ -28,6 +32,7 @@ If you tick "Delete all data when the plugin is deleted", deleting the plugin al
 == Changelog ==
 
 = 0.1.0 =
+* The Team Directory block: grid or list, department filter, no front-end script.
 * In development.
 * The Details box on the member screen: role, email, phone and links.
 * The member list shows a photo, role and order column; order is sortable.
