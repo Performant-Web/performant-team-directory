@@ -155,7 +155,11 @@ class FieldsTest extends WP_UnitTestCase {
 
 		$request = new WP_REST_Request( 'GET', '/wp/v2/perfteam_member/' . $id );
 		$request->set_param( 'context', 'edit' );
-		$json = wp_json_encode( rest_get_server()->response_to_data( rest_do_request( $request ), false ) );
+		$response = rest_do_request( $request );
+		$this->assertSame( 200, $response->get_status() );
+		$data = rest_get_server()->response_to_data( $response, false );
+		$this->assertSame( $id, $data['id'] );
+		$json = wp_json_encode( $data );
 		foreach ( array( 'perfteam_role', 'perfteam_email', 'perfteam_phone', 'perfteam_links', 'ana@example.com' ) as $needle ) {
 			$this->assertStringNotContainsString( $needle, $json );
 		}
