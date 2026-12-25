@@ -29,6 +29,7 @@ final class Plugin {
 		self::$booted = true;
 
 		PostType::init();
+		Admin\DetailsBox::init();
 
 		/**
 		 * Fires once the plugin has booted.
