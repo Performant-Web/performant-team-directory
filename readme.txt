@@ -34,6 +34,7 @@ If you tick "When the plugin is deleted, also delete the team members, departmen
 == Changelog ==
 
 = 0.1.0 =
+* A department named `0` lists its members and filters like any other.
 * Team Members → Settings: one checkbox, whether deleting the plugin also deletes your team; and a suggested text for your privacy policy.
 * The REST API no longer returns a password-protected member to a visitor on the single-item route; it returns the same 404 as a missing member.
 * The Team Directory block: grid or list, department filter, no front-end script.
