@@ -8,6 +8,7 @@
 namespace Performant\TeamDirectory\Tests;
 
 use Performant\TeamDirectory\Contact;
+use Performant\TeamDirectory\Fields;
 use WP_UnitTestCase;
 
 /**
@@ -88,5 +89,65 @@ class ContactTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'rel="noopener noreferrer"', $html );
 		$this->assertStringNotContainsString( 'target', $html );
 		$this->assertSame( 'LinkedIn, Ana Silva', wp_strip_all_tags( $html ) );
+	}
+
+	/**
+	 * SPEC F5: the feed must not carry a member's name or stored email. The public post proves the feed answered.
+	 */
+	public function test_feed_carries_no_member_name_or_email() {
+		self::factory()->post->create(
+			array(
+				'post_status' => 'publish',
+				'post_title'  => 'Public Post Marker',
+			)
+		);
+		$this->create_member( 'Ana Silva', 'ana@example.com', false );
+		$this->create_member( 'Ben Okafor', 'ben@example.com', true );
+
+		$this->go_to( get_feed_link() );
+		ob_start();
+		// Silenced: PHPUnit has already written output, so the feed's header() call only warns here.
+		@do_feed_rss2( false ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		$xml = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'Public Post Marker', $xml );
+		foreach ( array( 'Ana Silva', 'ana@example.com', 'Ben Okafor', 'ben@example.com' ) as $secret ) {
+			$this->assertStringNotContainsString( $secret, $xml );
+		}
+	}
+
+	/**
+	 * SPEC F5: members and the department taxonomy are not in the sitemap.
+	 */
+	public function test_sitemap_lists_no_members_or_departments() {
+		$server = wp_sitemaps_get_server();
+		$this->assertNotNull( $server, 'Core sitemaps must be enabled for this check to mean anything.' );
+		$providers = $server->registry->get_providers();
+
+		$this->assertArrayHasKey( 'posts', $providers );
+		$this->assertArrayHasKey( 'taxonomies', $providers );
+		$this->assertNotContains( 'perfteam_member', array_keys( $providers['posts']->get_object_subtypes() ) );
+		$this->assertNotContains( 'perfteam_dept', array_keys( $providers['taxonomies']->get_object_subtypes() ) );
+		if ( isset( $providers['users'] ) ) {
+			$this->assertNotContains( 'perfteam_member', array_keys( $providers['users']->get_object_subtypes() ) );
+		}
+	}
+
+	private function create_member( string $name, string $email, bool $show_email ): int {
+		$id = self::factory()->post->create(
+			array(
+				'post_type'   => 'perfteam_member',
+				'post_status' => 'publish',
+				'post_title'  => $name,
+			)
+		);
+		Fields::save(
+			$id,
+			array(
+				'email'      => $email,
+				'show_email' => $show_email,
+			)
+		);
+		return $id;
 	}
 }

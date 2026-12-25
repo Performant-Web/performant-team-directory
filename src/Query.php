@@ -45,13 +45,14 @@ final class Query {
 		);
 
 		if ( '' !== $department ) {
-			$query_args['tax_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One indexed lookup by department.
-				array(
-					'taxonomy' => PostType::TAXONOMY,
-					'field'    => 'slug',
-					'terms'    => array( $department ),
-				),
-			);
+			$clause = self::department_clause( $department );
+			if ( null === $clause ) {
+				return array(
+					'posts' => array(),
+					'cut'   => false,
+				);
+			}
+			$query_args['tax_query'] = array( $clause ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One indexed lookup by department.
 		}
 
 		/**
@@ -100,6 +101,24 @@ final class Query {
 		return array(
 			'posts' => $posts,
 			'cut'   => $cut,
+		);
+	}
+
+	/**
+	 * The tax query for one department, matched by ID. Core drops the slug `0` as falsy, so a slug clause would match nothing.
+	 *
+	 * @param string $department The department slug.
+	 * @return array<string,mixed>|null Null when no department has that slug.
+	 */
+	private static function department_clause( string $department ): ?array {
+		$term = get_term_by( 'slug', $department, PostType::TAXONOMY );
+		if ( ! $term instanceof \WP_Term || $term->slug !== $department ) {
+			return null;
+		}
+		return array(
+			'taxonomy' => PostType::TAXONOMY,
+			'field'    => 'term_id',
+			'terms'    => array( (int) $term->term_id ),
 		);
 	}
 

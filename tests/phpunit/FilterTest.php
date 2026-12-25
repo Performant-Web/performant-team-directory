@@ -89,6 +89,37 @@ class FilterTest extends WP_UnitTestCase {
 		$this->assertSame( '', Filter::nav( '' ) );
 	}
 
+	/**
+	 * SPEC §12: a department named `0` must filter like any other (a falsy check would drop it).
+	 */
+	public function test_department_named_zero_filters_and_marks_current() {
+		$zero = wp_insert_term( '0', 'perfteam_dept' );
+		$this->assertIsArray( $zero );
+		$zero_id = (int) $zero['term_id'];
+
+		$zero_member = self::factory()->post->create(
+			array(
+				'post_type'   => 'perfteam_member',
+				'post_status' => 'publish',
+			)
+		);
+		wp_set_object_terms( $zero_member, array( $zero_id ), 'perfteam_dept' );
+		$this->member( 'Sales' );
+
+		$_GET['perfteam_dept'] = '0';
+		$this->assertSame( '0', Filter::current() );
+		$html = Filter::nav( '0' );
+		$this->assertStringContainsString( '<span aria-current="page">0 (1)</span>', $html );
+		$result = Query::members(
+			array(
+				'department' => '0',
+				'orderBy'    => 'name',
+			)
+		);
+		$this->assertCount( 1, $result['posts'] );
+		$this->assertSame( $zero_member, (int) $result['posts'][0]->ID );
+	}
+
 	public function test_nav_adds_at_most_one_query() {
 		global $wpdb;
 		$this->three();
