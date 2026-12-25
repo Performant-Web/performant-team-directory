@@ -76,13 +76,23 @@ final class Block {
 	}
 
 	/**
-	 * The block's HTML.
+	 * The block's render callback: the page, or the editor's preview.
 	 *
 	 * @param array<string,mixed> $attributes Saved attributes.
 	 */
 	public static function render( array $attributes = array() ): string {
-		$a      = self::clean( $attributes );
-		$editor = self::is_editor_render();
+		return self::render_for( $attributes, self::is_editor_render() );
+	}
+
+	/**
+	 * The block's HTML for one context. Internal: not a hook, and not promised to developers.
+	 *
+	 * @internal
+	 * @param array<string,mixed> $attributes Saved attributes.
+	 * @param bool                $editor     True for the editor's server-side preview.
+	 */
+	public static function render_for( array $attributes, bool $editor ): string {
+		$a = self::clean( $attributes );
 
 		if ( '' !== $a['department'] && ! term_exists( $a['department'], PostType::TAXONOMY ) ) {
 			return $editor ? self::notice( __( 'No department by that name', 'performant-team-directory' ) ) : '';
@@ -143,13 +153,7 @@ final class Block {
 	 * Whether this is the editor's server-side preview by someone who can edit.
 	 */
 	private static function is_editor_render(): bool {
-		$is_rest = defined( 'REST_REQUEST' ) && REST_REQUEST && current_user_can( 'edit_posts' );
-		/**
-		 * Filters whether the block is printing for the editor preview (it then explains empty states).
-		 *
-		 * @param bool $is_editor True for an editor's server render.
-		 */
-		return (bool) apply_filters( 'perfteam_is_editor_render', $is_rest );
+		return defined( 'REST_REQUEST' ) && REST_REQUEST && current_user_can( 'edit_posts' );
 	}
 
 	/**
