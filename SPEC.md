@@ -69,6 +69,16 @@ Figures from the WordPress.org API and plugin pages, read 2026-12-25. Nothing he
 | JSON or XML import (TLP Team) | later; WordPress's own importer and exporter carry the posts | §7 |
 | A details page for each person | later | §7 |
 
+**v0.2 parity** (the rows above that say "later", now written; v0.1 rows are unchanged):
+
+| Their free version | Ours | Where |
+| --- | --- | --- |
+| Default or random order | **v0.2** random order, as a block choice | F9 |
+| A shortcode | **v0.2** one shortcode that prints the block's output | F10 |
+| A details page for each person | **v0.2** a page for each member, off until the owner turns it on | F11 |
+| An Elementor widget (TLP Team) | not in v0.2; the shortcode of F10 is the way in. Decision for Mike (see the pull request of the v0.2 spec) | F10 |
+| JSON or XML import (TLP Team) | not in v0.2; WordPress's own importer and exporter carry the posts. Decision for Mike | §7 |
+
 ## 5. Search keywords
 
 | Field | Value |
@@ -113,6 +123,16 @@ All of it free: the free tier does the basic job completely (STANDARDS.md §2). 
 - `Person` markup: Schema Markup's job (§6).
 - A contact form or a visitor search: not the basic job.
 - Colour and font settings: the theme and the block editor's own controls do that.
+
+**v0.2 scope** (written in the v0.2 spec; these supersede the "Not doing" lines above for the items named, and only those):
+
+| Capability | In v0.2 |
+| --- | --- |
+| Random order in the block | **v0.2** (F9) |
+| A shortcode for classic editors, widgets and page builders that run shortcodes | **v0.2** (F10) |
+| A page for each member, opt-in, with the same fields the block shows | **v0.2** (F11) |
+
+**Still not doing in v0.2:** a slider, `Person` markup, a contact form, a visitor search, colour and font settings (as above); an Elementor widget and file import, which wait on a decision (see the v0.2 pull request).
 
 ## 8. User flows and acceptance criteria
 
@@ -173,6 +193,44 @@ Capability for admin screens: `edit_others_posts` to edit members (the post type
    - [ ] Given a page with 20 members, then at most the first photo is not `loading="lazy"`.
    - [ ] Given any photo, then the `<img>` has `width` and `height` attributes and the page's layout shift from the block is 0 (recorded nightly).
 
+### v0.2 flows
+
+New features continue the numbering. v0.2 is done when every box below is ticked. v0.2 issues do not wait for a release. The v0.1 boxes above stay as they are; where a v0.2 box widens one (the `orderBy` values, the block-only note), the v0.2 box governs.
+
+9. **F9 (v0.2): Random order.** The block's `orderBy` also accepts `random`. Each page view draws a new order; the filter, the department and the cap of F3 still apply. The default stays `manual`. In the editor the preview shows one random order and the inspector says "A page-cache plugin may show the same order to every visitor until the cache is cleared." Empty state: as F3. Error state: an unknown `orderBy` value falls back to `manual`. Permission: none beyond F3 (the block is placed by anyone who can edit the page).
+   - [ ] Given `orderBy` `random` and 10 published members, when the page is viewed 20 times, then at least two different orders are seen and every member appears exactly once each time.
+   - [ ] Given `random` with `department` set, then only that department's members are listed, in random order.
+   - [ ] Given `random` and `?perfteam_dept=sales`, then only Sales members are listed.
+   - [ ] Given `random` with 1 member, then that member is listed; with none, then F3's empty state.
+   - [ ] Given `orderBy` `shuffle` in a saved block, then `manual` is used and no PHP warning is logged.
+   - [ ] Given `random` and 120 published members, then 100 are listed (F3's cap), drawn from all 120 and not the first 100.
+   - [ ] Given `random`, then the page adds no more queries than `manual` does (§10).
+
+10. **F10 (v0.2): The shortcode.** `[perfteam_directory]` prints exactly what the block prints, through `Render\Block`, so the two cannot differ. Attributes, written in lower case with underscores: `layout`, `columns`, `department`, `order_by` (`manual`, `name` or `random`), `show_bio`, `show_contact`, `show_filter`, `heading_level`. Booleans take `1`/`0`, `yes`/`no` or `true`/`false`; everything else is checked against the same lists as F3, and the same defaults apply. The stylesheet loads only on a page where the shortcode ran (still no script). Empty state: prints nothing; for a user who can edit the post, the same hint as the block ("No team members yet") in a `<p>`. Error state: an unknown attribute is ignored; an unknown department prints nothing. Permission: none; whoever may use shortcodes in their content may use it, and it shows only what a visitor may see (§6).
+   - [ ] Given `[perfteam_directory]` and 3 published members, then the HTML holds the same `<ul>` as the block with its defaults (compared as strings).
+   - [ ] Given `[perfteam_directory layout="list" columns="9" show_bio="no" order_by="name"]`, then the list layout is used, `columns` is ignored as for a list, and no bio is printed.
+   - [ ] Given `columns="9"` on a grid, then 3 is used. Given `heading_level="7"`, then 3 is used. Given `show_filter="maybe"`, then the default (off) is used.
+   - [ ] Given `show_filter="yes"` and `?perfteam_dept=sales`, then it filters exactly as F4 does.
+   - [ ] Given a page without the shortcode or the block, then no stylesheet of ours loads and no query is added (§10).
+   - [ ] Given the shortcode twice on a page, then both render, ids stay unique and the stylesheet loads once.
+   - [ ] Given a draft, pending, private or protected member, then the shortcode does not show them (§6.6); given an email switched off, then no part of it shows (§6.2); given one switched on, then the plain address is absent (§6.1).
+   - [ ] Given the shortcode in a text widget or a classic post on a classic theme, then it renders.
+
+11. **F11 (v0.2): A page for each member.** Team Members → Settings gains one checkbox: "Give each member a page of their own" (off). Off: nothing changes from v0.1 (no page, no archive, no sitemap entry). On: each published member has a page at `/team/<post name>/` (the base `team` is the filter `perfteam_single_base`), shown in the theme's own single template. The page prints the name as the theme's title, then, from `Single`, the photo, role, bio, departments (as plain text, not links), and contact list built by `Contact` exactly as in F5, using the card's markup so the two cannot differ. The block and shortcode gain `linkToPage` (default off; shortcode `link_to_page`): when on, and the setting is on, the name becomes a link to the member's page; when the setting is off the name stays plain text. There is no archive, the page is not added to the WordPress sitemap and the plugin prints no `Person` data (§6.4). Saving the setting asks WordPress to rebuild its rewrite rules once (not on every request). Permission: the setting needs `manage_options` (F7's rule). Empty state: with no published members there are no pages. Error states: a draft, pending, private or password-protected member's address returns the theme's 404 for a visitor; a user who may edit that member and uses WordPress's own preview still sees it.
+   - [ ] Given the setting off, when `/team/ana-silva/` is requested, then the response is the theme's 404 and the block's names are not links.
+   - [ ] Given the setting on and a published member, when the page is requested, then the response is 200, and the HTML holds the member's name, photo, role and bio, and one `<h1>` (the theme's).
+   - [ ] Given the setting on and a member switched to Draft, when a logged-out visitor requests the address, then the response is 404 and no field of the member is in the HTML. The same for Pending, Private and password-protected.
+   - [ ] Given the setting on, when the REST API is read as a visitor, then it shows what it showed in v0.1 and nothing more.
+   - [ ] Given an email stored and "Show" off, then no part of it is on the member's page; given it on, then `ana@example.com` is not in the HTML and the link text, once decoded, reads it (§6.1, §6.2).
+   - [ ] Given a link `javascript:alert(1)` that somehow was stored, then it is not printed (§6.7).
+   - [ ] Given the setting on, when the sitemap at `/wp-sitemap.xml` is read, then no member address is in it.
+   - [ ] Given the page's source, then there is no `application/ld+json` of ours and no `"@type":"Person"` from us (§6.4).
+   - [ ] Given `linkToPage` on and the setting on, then each name in the block is a link to the member's page whose text is the name; given `linkToPage` on and the setting off, then the names are plain text.
+   - [ ] Given a member renamed, when the post name is unchanged, then the old address still works; given the post name changed, then WordPress's own redirect applies.
+   - [ ] Given the setting switched off after being on, then the addresses return 404 again and no member is deleted (§6.9).
+   - [ ] Given the page at 320 px wide and axe, then there are no WCAG 2.2 AA violations from our markup (browser test).
+   - [ ] Given multisite with network activation, then the setting and the addresses work per site.
+
 ## 9. Design
 
 - **Components** (13, one job each; CORE excluded): `PostType` (the post type and taxonomy), `Fields` (register, sanitise and read the member's details), `Admin\DetailsBox` (the meta box), `Admin\Columns` (photo, role and department columns in the list), `Admin\Settings` (F7's checkbox), `Query` (the member query: department, order, cap), `Contact` (email, phone and link building and protection), `Filter` (the department links), `Render\Card` (one member's markup), `Render\Block` (the block's render callback and attribute checks), `assets/editor.js` (the block's editor part, a server-render preview and the inspector controls), `assets/style.css` (front-end styles), `Lifecycle` (activation, upgrade, uninstall).
@@ -208,6 +266,21 @@ No custom tables, no transients, no scheduled events, no uploads folder.
 | `src/Render/Card.php`, `src/Render/Block.php`, `assets/style.css` | F3, F4, F5, F6, F8 | logged-out visitor |
 | `assets/editor.js` | F3 | administrator, editor |
 
+### v0.2 design
+
+- **New components (2):** `Shortcode` (`src/Shortcode.php`: registers `[perfteam_directory]`, turns its attributes into the block's attributes, calls `Render\Block`) and `Single` (`src/Single.php`: the rewrite base, the 404 rules and the content of a member's page; it does nothing while the setting is off). `Admin\Settings`, `Query`, `Render\Card`, `Render\Block`, `Lifecycle`, `assets/editor.js` and `assets/style.css` each gain a small part (the checkbox, `random`, the name link, the new attributes, the upgrade step, the inspector controls, the member page's styles). No new Composer or npm dependency, no new outside request.
+- **New settings:** option `perfteam_single_pages` (autoload on, off by default; read on every request so the rewrite and 404 rules know it). Removed on uninstall always, as F7 already says "every option". No new post meta, no new table, no new personal data.
+- **Post type in v0.2.** With the setting on, `publicly_queryable` is true and a rewrite rule exists with the base `team`; `public` stays false so the type stays out of the sitemap and out of search. With it off, as v0.1.
+- **Hooks added.** Filters: `perfteam_single_base( string $base )`, `perfteam_shortcode_attributes( array $attributes )` (the checked block attributes). Nothing else is promised.
+- **Component → flows map (v0.2).**
+
+| Component (path) | Flows (§8) | Roles |
+| --- | --- | --- |
+| `src/Shortcode.php` | F10 | logged-out visitor |
+| `src/Single.php` | F11 | logged-out visitor; editors for preview |
+| `src/Query.php` (random) | F9 | logged-out visitor |
+| `src/Admin/Settings.php` (the second checkbox) | F11 | administrator, editor (refused) |
+
 ## 10. Performance budget
 
 | Context | Budget | How measured |
@@ -219,6 +292,17 @@ No custom tables, no transients, no scheduled events, no uploads folder.
 | Our admin screens | the list screen adds 0 queries beyond WordPress's own (columns use primed caches); the setting screen 1 option read | a test on the screen |
 | Background work | none | no scheduled events (leftover scan) |
 
+**v0.2 budget lines**
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| Page with the block set to `random`, 100 members | no more queries than `manual` (at most 6 added) | the same test as v0.1 |
+| Page with the shortcode, 100 members | the same as the block; 0 bytes of script | the same test |
+| Page with neither block nor shortcode | +0 queries, 0 bytes of our code (the shortcode registers only a callback) | PR gate |
+| A member's page (setting on) | at most 3 queries added beyond WordPress's own single-post load; 0 bytes of script; one stylesheet | a test on that request |
+| Any front-end page with the setting off | +0 queries beyond the one option read; no rewrite rule | a test on a page |
+| Saving the setting | one rewrite flush, not one per request | a test counting flushes |
+
 ## 11. Compatibility
 
 - Versions: `research/PRODUCTION_PROFILE.md` floors and matrix.
@@ -226,6 +310,8 @@ No custom tables, no transients, no scheduled events, no uploads folder.
 - Multisite: supported per site; network activation works, with the setting stored per site.
 - Block editor: supported. Classic editor: the post type works; the block does not (no shortcode in v0.1). Widgets: the block works in the widget area of a block theme only.
 - WooCommerce: not involved.
+
+**v0.2 compatibility:** the shortcode of F10 is how the team shows where a block cannot be placed: classic editor, text widgets, and page builders that run shortcodes (their own widgets are not part of v0.2). Yoast SEO and Rank Math: with the setting on, a member's page is an ordinary page of the theme; whether it is indexed is Open question 4. Schema Markup: still no `Person` from us. Page-cache plugins: a `random` order is cached with the page; the inspector says so.
 
 ## 12. Tests that prove it
 
@@ -249,6 +335,19 @@ No custom tables, no transients, no scheduled events, no uploads folder.
 | F7 | PHPUnit: uninstall with the box off and on; leftover scan | the F7 lines; nothing left when on |
 | §10 | PHPUnit query count; Playwright request log | the budgets |
 
+**v0.2 tests**
+
+| Flow | Test (type, file) | Passes when |
+| --- | --- | --- |
+| F9 | PHPUnit on `Query` and `Render\Block` | each F9 line; the random order is made repeatable in the test through a filter or a seeded call |
+| F10 | PHPUnit on `Shortcode` (string-equal to the block); Playwright on a classic theme and a text widget | each F10 line |
+| F11, §6.1, §6.2, §6.6, §6.7, §6.9 | PHPUnit on `Single`; Playwright as a logged-out visitor | each F11 line, and the 404 for every non-published state |
+| F11, §6.4 | e2e: page source and sitemap | no `Person`, no sitemap entry |
+| F11, upgrade | PHPUnit on `Lifecycle` from a v0.1 database | the version is bumped; the setting is off; nothing is flushed until it is turned on |
+| §10 (v0.2) | PHPUnit query count; Playwright | the v0.2 budgets |
+
+v0.2 edge cases: `random` with one member; a department filter with `random`; the shortcode in a post excerpt or a feed (it must not leak anything the page would not); two members with the same name and so a suffixed post name; a post name that is a number; a member in the trash; a member with no photo; the setting switched on, off, on; a theme with no single template of its own; a block theme and a classic theme.
+
 Edge cases to test: no members; one member; 100 and 101 members; a very long name (200 characters); a name with HTML; a department named `0`; two departments with the same name; a member in two departments (listed once in "All"); a member whose photo was deleted from the Media Library; right-to-left text; a block theme and a classic theme; multisite with network activation; a logged-in editor who can see private posts (the page still lists published only); a page-cache plugin; JavaScript off.
 
 ## 13. Privacy, security and outside connections
@@ -264,11 +363,16 @@ Edge cases to test: no members; one member; 100 and 101 members; a very long nam
 - **Deactivate:** nothing is deleted; members stay in the database and the block prints nothing while the plugin is off.
 - **Uninstall:** as F7. With the box off, only `perfteam_delete_data`, `perfteam_db_version` and any transients go. With it on, the members, departments, term links, details meta and all options go; the Media Library is left alone.
 
+**v0.2:** the upgrade step sets `perfteam_db_version` to the v0.2 value and adds `perfteam_single_pages` as off; it is idempotent, flushes nothing, and is tested from a v0.1 database. Deactivate: the rewrite rule goes with the plugin and nothing is deleted. Uninstall: as F7; `perfteam_single_pages` is one more option that always goes.
+
 ## 15. Open questions
 
 1. Does the block's stylesheet need a variable for the card gap and the photo's corner radius to fit block themes, or do the block editor's own spacing and border supports cover it? The developer decides in the first style issue after trying two default block themes.
 2. How large is the stylesheet when finished? Recorded at build; the budget in §10 is the count of requests, not the size.
 3. Does the post type's REST output (title, excerpt, featured image id of published members) need to be hidden for sites that think of it as private? v0.1 follows §6.6 (published only). The developer checks that `show_in_rest` on the post type is still needed by the block editor on WordPress 6.8; if the editor works without it for our screens, it is turned off.
+
+4. (v0.2) Should a member's page ask search engines not to index it? The default recommended here: leave it to the owner's SEO plugin, as for any page. The developer does not add a `noindex` unless Mike says so.
+5. (v0.2) Is the bio of 300 characters enough for a page of its own? v0.2 uses only the stored fields; a longer bio is a Decision for Mike (new stored content).
 
 ## 16. Sources
 
