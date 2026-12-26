@@ -55,6 +55,7 @@ final class PostType {
 				),
 				'public'              => false,
 				'show_ui'             => true,
+				'show_in_admin_bar'   => false, // SPEC §9: no admin-bar item.
 				'show_in_rest'        => true,
 				'publicly_queryable'  => false,
 				'exclude_from_search' => true,
