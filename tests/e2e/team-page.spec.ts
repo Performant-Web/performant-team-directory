@@ -101,13 +101,17 @@ test.describe( 'Team page, seen by a visitor', () => {
 		page.on( 'request', ( request ) => requested.push( request.url() ) );
 
 		await page.goto( pageUrl );
-		await page.waitForLoadState( 'networkidle' );
 
 		// P3, F1, §6.6
 		for ( const name of NAMES ) {
 			await expect( page.getByRole( 'heading', { name } ) ).toBeVisible();
 		}
 		await expect( page.getByText( HIDDEN ) ).toHaveCount( 0 );
+
+		// Every image request must have finished before the request list is read: wait for the photo, not for network quiet (QUALITY §8.1).
+		const photo = page.locator( 'img.perfteam__photo' ).first();
+		await expect( photo ).toHaveJSProperty( 'complete', true );
+		await expect.poll( () => photo.evaluate( ( img ) => ( img as HTMLImageElement ).naturalWidth ) ).toBeGreaterThan( 0 );
 
 		// F8, P4: the 480 x 480 file of the big image, never the original.
 		const photoRequests = requested.filter( ( url ) => url.includes( 'perfteamvisitorphoto' ) );
