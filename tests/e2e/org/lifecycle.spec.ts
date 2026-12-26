@@ -5,8 +5,9 @@ import { mainFlow, setPluginStatus } from '../utils/main-flow';
 // Org pain suite, lifecycle (QUALITY §3 and §3.1, SPEC §14): activate → the main flow → deactivate →
 // uninstall, with nothing of ours in debug.log and, after uninstall, nothing with our prefix left
 // (tests/e2e/fixtures/leftovers.php). Uninstall runs uninstall.php through WP-CLI with --skip-delete:
-// the plugin's folder is this checkout, which deleting would remove. When the plugin can keep its
-// data on uninstall, the PR that adds the choice adds a second run with it ticked.
+// the plugin's folder is this checkout, which deleting would remove. The scan runs with the
+// delete-data box ticked (SPEC §14, F7): with it off, members and their meta stay on purpose (#35 added
+// the choice; tests/phpunit/UninstallTest.php covers the box-off case).
 function leftovers(): string[] {
 	return JSON.parse( testsCli( 'wp eval-file wp-content/plugins/performant-team-directory/tests/e2e/fixtures/leftovers.php' ) );
 }
@@ -25,6 +26,7 @@ test.describe( 'Org pain suite: lifecycle', () => {
 		await mainFlow( { browser, page, admin, editor, requestUtils } );
 
 		await setPluginStatus( requestUtils, 'inactive' );
+		wpCli( 'option update perfteam_delete_data 1 --autoload=no' ); // What the Settings checkbox saves.
 		expect( wpCli( 'plugin uninstall performant-team-directory --skip-delete' ) ).toContain( 'Success' );
 
 		expect( ourLogLines( readDebugLog() ), 'debug.log lines from our files' ).toEqual( [] );

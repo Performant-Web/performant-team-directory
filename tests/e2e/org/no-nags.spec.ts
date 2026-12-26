@@ -9,14 +9,18 @@ const PLUGIN = 'performant-team-directory/performant-team-directory';
 const SCREENS = [ 'index.php', 'edit.php', 'edit.php?post_type=page', 'plugins.php', 'options-general.php', 'upload.php', 'users.php' ];
 const WOOCOMMERCE_SCREEN = 'admin.php?page=wc-settings';
 const MENTIONS = /team|performant/i;
+// The post type's own menu entry is declared in SPEC §9 (menus.spec.ts checks it, #17 added it): it is ours, on every admin screen, by design.
+const OUR_MENU_ENTRY = '#menu-posts-perfteam_member';
 
 /** What of ours is on the current screen, one line each. */
 async function oursOnScreen( page: Page ): Promise< string[] > {
-	return page.evaluate( ( mentions ) => {
+	return page.evaluate( ( [ mentions, ownMenu ] ) => {
 		const found: string[] = [];
 		const describe = ( el: Element ) => `<${ el.tagName.toLowerCase() } id="${ el.id }" class="${ el.getAttribute( 'class' ) ?? '' }">`;
 		for ( const el of Array.from( document.querySelectorAll( '[data-perfteam-notice], [id*="perfteam"], [class*="perfteam"]' ) ) ) {
-			found.push( `element of ours: ${ describe( el ) }` );
+			if ( ! el.closest( ownMenu ) ) {
+				found.push( `element of ours: ${ describe( el ) }` );
+			}
 		}
 		// WordPress's own update notice in our Plugins row isn't ours.
 		for ( const el of Array.from( document.querySelectorAll( '.notice, .updated, .error, .update-nag' ) ) ) {
@@ -31,7 +35,7 @@ async function oursOnScreen( page: Page ): Promise< string[] > {
 			}
 		}
 		return found;
-	}, MENTIONS.source );
+	}, [ MENTIONS.source, OUR_MENU_ENTRY ] );
 }
 
 test.describe( 'Org pain suite: no nags', () => {

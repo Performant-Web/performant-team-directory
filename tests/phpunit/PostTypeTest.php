@@ -64,6 +64,11 @@ class PostTypeTest extends WP_UnitTestCase {
 		$this->assertSame( 'No members found', $type->labels->not_found );
 	}
 
+	public function test_no_admin_bar_item() {
+		// SPEC §9: no admin-bar item. The "+ New" node is core's, made from show_in_admin_bar.
+		$this->assertFalse( get_post_type_object( 'perfteam_member' )->show_in_admin_bar );
+	}
+
 	public function test_taxonomy_args() {
 		$tax = get_taxonomy( 'perfteam_dept' );
 		$this->assertNotFalse( $tax );
