@@ -23,9 +23,10 @@ final class Shortcode {
 		'show_contact'  => 'showContact',
 		'show_filter'   => 'showFilter',
 		'heading_level' => 'headingLevel',
+		'link_to_page'  => 'linkToPage',
 	);
 
-	private const BOOLEANS = array( 'showBio', 'showContact', 'showFilter' );
+	private const BOOLEANS = array( 'showBio', 'showContact', 'showFilter', 'linkToPage' );
 
 	/**
 	 * Register the shortcode. Nothing else, so a page without it adds no query.

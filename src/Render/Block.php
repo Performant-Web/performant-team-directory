@@ -27,6 +27,7 @@ final class Block {
 		'showContact'  => true,
 		'showFilter'   => false,
 		'headingLevel' => 3,
+		'linkToPage'   => false,
 	);
 
 	/**
@@ -73,7 +74,7 @@ final class Block {
 		$a['columns']      = self::in_range( $a['columns'], 1, 5, 3 );
 		$a['headingLevel'] = self::in_range( $a['headingLevel'], 2, 4, 3 );
 		$a['department']   = is_string( $a['department'] ) ? sanitize_title( $a['department'] ) : '';
-		foreach ( array( 'showBio', 'showContact', 'showFilter' ) as $key ) {
+		foreach ( array( 'showBio', 'showContact', 'showFilter', 'linkToPage' ) as $key ) {
 			$a[ $key ] = is_bool( $a[ $key ] ) ? $a[ $key ] : self::DEFAULTS[ $key ];
 		}
 		return $a;

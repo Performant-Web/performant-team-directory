@@ -64,6 +64,28 @@ class BlockTest extends WP_UnitTestCase {
 		return Block::render_for( $attrs, true );
 	}
 
+	public function test_link_to_page() {
+		$this->members( 3 );
+		update_option( 'perfteam_single_pages', true );
+		$html = $this->block( array( 'linkToPage' => true ) );
+		$this->assertSame( 3, preg_match_all( '/<h3 [^>]*>(<a [^>]*>[^<]*<\/a>)<\/h3>/', $html, $m ) );
+		$posts = get_posts(
+			array(
+				'post_type'   => 'perfteam_member',
+				'numberposts' => -1,
+			)
+		);
+		foreach ( $posts as $post ) {
+			$this->assertStringContainsString( '<a class="perfteam__link" href="' . esc_url( get_permalink( $post ) ) . '">' . esc_html( $post->post_title ) . '</a>', $html );
+		}
+		update_option( 'perfteam_single_pages', false );
+		$this->assertDoesNotMatchRegularExpression( '/<h3[^>]*><a /', $this->block( array( 'linkToPage' => true ) ) );
+		update_option( 'perfteam_single_pages', true );
+		$this->assertDoesNotMatchRegularExpression( '/<h3[^>]*><a /', $this->block( array( 'linkToPage' => false ) ) );
+		$this->assertDoesNotMatchRegularExpression( '/<h3[^>]*><a /', $this->block( array( 'linkToPage' => 'yes' ) ) );
+		delete_option( 'perfteam_single_pages' );
+	}
+
 	public function test_three_members_one_ul_three_li_three_h3() {
 		$this->members( 3 );
 		$html = $this->block();

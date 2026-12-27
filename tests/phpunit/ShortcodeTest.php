@@ -46,6 +46,14 @@ class ShortcodeTest extends WP_UnitTestCase {
 		$this->assertSame( Block::render( array() ), do_shortcode( '[perfteam_directory]' ) );
 	}
 
+	public function test_link_to_page_same_as_the_block() {
+		$this->member( 'A' );
+		update_option( 'perfteam_single_pages', true );
+		$this->assertSame( Block::render( array( 'linkToPage' => true ) ), do_shortcode( '[perfteam_directory link_to_page="yes"]' ) );
+		$this->assertStringContainsString( 'perfteam__link', do_shortcode( '[perfteam_directory link_to_page="yes"]' ) );
+		delete_option( 'perfteam_single_pages' );
+	}
+
 	public function test_list_attributes() {
 		$this->member( 'Zed' );
 		$this->member( 'Abe' );
