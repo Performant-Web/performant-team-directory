@@ -79,7 +79,15 @@
 				options: [
 					{ label: __( 'Your order', TEXT ), value: 'manual' },
 					{ label: __( 'Name', TEXT ), value: 'name' },
+					{ label: __( 'Random', TEXT ), value: 'random' },
 				],
+				help:
+					'random' === attrs.orderBy
+						? __(
+								'A page-cache plugin may show the same order to every visitor until the cache is cleared.',
+								TEXT
+						  )
+						: undefined,
 				onChange: function ( value ) {
 					set( { orderBy: value } );
 				},

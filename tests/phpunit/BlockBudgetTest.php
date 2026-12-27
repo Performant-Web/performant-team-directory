@@ -74,6 +74,9 @@ class BlockBudgetTest extends WP_UnitTestCase {
 		$plain = $this->queries( array() );
 		$this->assertLessThanOrEqual( 6, $plain, "Unfiltered render used $plain queries:\n" . implode( "\n", $this->log ) );
 
+		$random = $this->queries( array( 'orderBy' => 'random' ) );
+		$this->assertLessThanOrEqual( $plain, $random, "Random render used $random queries:\n" . implode( "\n", $this->log ) );
+
 		$_GET['perfteam_dept'] = 'sales';
 		$filtered              = $this->queries( array( 'showFilter' => true ) );
 		$this->assertLessThanOrEqual( $plain, $filtered, "Filtered render used $filtered queries:\n" . implode( "\n", $this->log ) );

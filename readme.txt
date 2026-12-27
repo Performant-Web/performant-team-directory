@@ -17,7 +17,7 @@ Team Members → Settings has one checkbox: whether deleting the plugin also del
 
 = The Team Directory block =
 
-Add the "Team Directory" block to any page. Settings: layout (grid or list), members per line (1 to 5, grid only), department, order (your own order, or by name), show bio, show contact details, show the department filter, and the heading level for names (2 to 4). The filter is made of plain links and needs no JavaScript. A list shows up to 100 members; administrators see a note when it is cut. The stylesheet loads only on pages that have the block.
+Add the "Team Directory" block to any page. Settings: layout (grid or list), members per line (1 to 5, grid only), department, order (your own order, by name, or random; a page-cache plugin may show the same random order to every visitor until the cache is cleared), show bio, show contact details, show the department filter, and the heading level for names (2 to 4). The filter is made of plain links and needs no JavaScript. A list shows up to 100 members; administrators see a note when it is cut. The stylesheet loads only on pages that have the block.
 
 = Privacy =
 

@@ -120,6 +120,56 @@ class QueryTest extends WP_UnitTestCase {
 		$this->assertSame( array( 1, 1 ), wp_list_pluck( $terms, 'count' ) );
 	}
 
+	public function test_random_order_varies_and_keeps_every_member_once() {
+		$ids = array();
+		for ( $i = 0; $i < 10; $i++ ) {
+			$ids[] = $this->member( "R$i" );
+		}
+		$orders = array();
+		for ( $i = 0; $i < 20; $i++ ) {
+			$got = array_map( 'intval', wp_list_pluck( Query::members( array( 'orderBy' => 'random' ) )['posts'], 'ID' ) );
+			$this->assertCount( 10, $got );
+			$sorted = $got;
+			sort( $sorted );
+			$this->assertSame( $ids, $sorted );
+			$orders[ implode( ',', $got ) ] = true;
+		}
+		$this->assertGreaterThanOrEqual( 2, count( $orders ) );
+	}
+
+	public function test_random_order_with_department_one_and_none() {
+		$this->assertSame( array(), Query::members( array( 'orderBy' => 'random' ) )['posts'] );
+		$a = $this->member( 'A' );
+		$this->assertSame( array( 'A' ), $this->titles( Query::members( array( 'orderBy' => 'random' ) ) ) );
+		$b = $this->member( 'B' );
+		wp_set_object_terms( $b, 'sales', 'perfteam_dept' );
+		$args = array(
+			'orderBy'    => 'random',
+			'department' => 'sales',
+		);
+		for ( $i = 0; $i < 5; $i++ ) {
+			$this->assertSame( array( 'B' ), $this->titles( Query::members( $args ) ) );
+		}
+		$this->assertNotSame( $a, $b );
+	}
+
+	public function test_random_order_draws_from_every_member_not_the_first_cap() {
+		for ( $i = 1; $i <= 120; $i++ ) {
+			$this->member( "M$i", array( 'menu_order' => $i ) );
+		}
+		$late = false;
+		for ( $i = 0; $i < 20; $i++ ) {
+			$posts = Query::members( array( 'orderBy' => 'random' ) )['posts'];
+			$this->assertCount( 100, $posts );
+			foreach ( $posts as $post ) {
+				if ( $post->menu_order > 100 ) {
+					$late = true;
+				}
+			}
+		}
+		$this->assertTrue( $late );
+	}
+
 	public function test_query_budget() {
 		global $wpdb;
 		$dept = self::factory()->term->create( array( 'taxonomy' => 'perfteam_dept' ) );
