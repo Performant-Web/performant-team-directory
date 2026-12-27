@@ -31,6 +31,10 @@ By default, nothing is lost: deleting the plugin removes only its own settings (
 
 If you tick "When the plugin is deleted, also delete the team members, departments and settings" under Team Members → Settings, deleting the plugin also removes every team member (in any status, including drafts and trash), every department, and all members' details. Photos stay in your Media Library either way.
 
+= Can I use it without the block editor? =
+
+Yes. Put `[perfteam_directory]` in a classic editor, a Text widget or a page builder that runs shortcodes. It prints exactly what the block prints. Attributes: `layout` (grid or list), `columns` (1 to 5), `department` (a department's slug), `order_by` (manual, name or random), `show_bio`, `show_contact`, `show_filter` (yes or no) and `heading_level` (2 to 4). Example: `[perfteam_directory layout="list" show_bio="no" order_by="name"]`.
+
 == Changelog ==
 
 = 0.1.0 =
