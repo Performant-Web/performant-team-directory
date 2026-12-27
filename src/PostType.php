@@ -38,6 +38,10 @@ final class PostType {
 	 * Register the post type and the taxonomy.
 	 */
 	public static function register(): void {
+		$single = (bool) get_option( 'perfteam_single_pages', false );
+		$base   = sanitize_title( (string) apply_filters( 'perfteam_single_base', 'team' ) );
+		$base   = '' === $base ? 'team' : $base;
+
 		register_post_type(
 			self::POST_TYPE,
 			array(
@@ -57,10 +61,16 @@ final class PostType {
 				'show_ui'             => true,
 				'show_in_admin_bar'   => false, // SPEC §9: no admin-bar item.
 				'show_in_rest'        => true,
-				'publicly_queryable'  => false,
+				'publicly_queryable'  => $single,
+				'query_var'           => $single,
 				'exclude_from_search' => true,
 				'has_archive'         => false,
-				'rewrite'             => false,
+				'rewrite'             => $single ? array(
+					'slug'       => $base,
+					'with_front' => false,
+					'feeds'      => false,
+					'pages'      => false,
+				) : false,
 				'capability_type'     => 'post',
 				'menu_icon'           => 'dashicons-groups',
 				'supports'            => array( 'title', 'excerpt', 'thumbnail', 'page-attributes' ),

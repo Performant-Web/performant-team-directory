@@ -138,4 +138,13 @@ class CardTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '"@type":"Person"', $html );
 		$this->assertStringNotContainsString( 'itemscope', $html );
 	}
+
+	public function test_page_has_no_heading_and_hides_switched_off_email(): void {
+		$member = $this->member( 'Ana', array( 'perfteam_email' => 'ana@example.com' ) );
+		$html   = Card::page( $member );
+		$this->assertStringContainsString( 'perfteam--page', $html );
+		$this->assertStringContainsString( 'Bio text', $html );
+		$this->assertDoesNotMatchRegularExpression( '/<h[1-6]/', $html );
+		$this->assertStringNotContainsString( 'example.com', $html );
+	}
 }

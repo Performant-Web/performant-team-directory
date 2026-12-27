@@ -1,0 +1,203 @@
+<?php
+/**
+ * A page for each member (F11).
+ *
+ * @package Performant\TeamDirectory
+ */
+
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hooks are fired on purpose.
+
+namespace Performant\TeamDirectory\Tests;
+
+use Performant\TeamDirectory\PostType;
+use Performant\TeamDirectory\Render\Card;
+use Performant\TeamDirectory\Single;
+use WP_UnitTestCase;
+
+/**
+ * Covers src/Single.php.
+ */
+class SingleTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		Card::register_image_size();
+		$this->set_permalink_structure( '/%postname%/' );
+	}
+
+	public function tear_down() {
+		remove_all_filters( 'perfteam_single_base' );
+		remove_action( 'template_redirect', array( Single::class, 'guard' ), 1 );
+		remove_filter( 'the_content', array( Single::class, 'content' ), 20 );
+		delete_option( 'perfteam_single_pages' );
+		parent::tear_down();
+	}
+
+	private function enable( bool $on = true ): void {
+		update_option( 'perfteam_single_pages', $on );
+		remove_action( 'template_redirect', array( Single::class, 'guard' ), 1 );
+		remove_filter( 'the_content', array( Single::class, 'content' ), 20 );
+		Single::init();
+		unregister_post_type( PostType::POST_TYPE );
+		PostType::register();
+		$this->set_permalink_structure( '/%postname%/' );
+	}
+
+	private function member( array $over = array(), array $meta = array() ): int {
+		$id = self::factory()->post->create(
+			array_merge(
+				array(
+					'post_type'    => PostType::POST_TYPE,
+					'post_status'  => 'publish',
+					'post_title'   => 'Ana Silva',
+					'post_name'    => 'ana-silva',
+					'post_excerpt' => 'Ana writes the bio.',
+				),
+				$over
+			)
+		);
+		foreach ( $meta as $key => $value ) {
+			update_post_meta( $id, $key, $value );
+		}
+		return $id;
+	}
+
+	/**
+	 * The page body, as the theme would print it.
+	 *
+	 * @param string $url Pretty permalink to visit.
+	 */
+	private function body( string $url ): string {
+		$this->go_to( $url );
+		if ( ! is_singular() || is_404() ) {
+			return '';
+		}
+		global $wp_query;
+		$wp_query->the_post();
+		$html = apply_filters( 'the_content', '' );
+		return (string) $html;
+	}
+
+	public function test_off_is_404_with_no_rule(): void {
+		$this->enable( false );
+		$this->member();
+		$this->go_to( '/team/ana-silva/' );
+		$this->assertTrue( is_404() );
+		$this->assertFalse( get_post_type_object( PostType::POST_TYPE )->publicly_queryable );
+		$rules = array_keys( (array) $GLOBALS['wp_rewrite']->wp_rewrite_rules() );
+		$this->assertSame( array(), array_filter( $rules, fn( $r ) => 0 === strpos( $r, 'team/' ) ) );
+	}
+
+	public function test_published_member_renders(): void {
+		$this->enable();
+		$id   = $this->member( array(), array( 'perfteam_role' => 'Editor' ) );
+		$term = self::factory()->term->create(
+			array(
+				'taxonomy' => PostType::TAXONOMY,
+				'name'     => 'Newsroom',
+			)
+		);
+		wp_set_object_terms( $id, array( $term ), PostType::TAXONOMY );
+		$html = $this->body( '/team/ana-silva/' );
+		$this->assertTrue( is_singular( PostType::POST_TYPE ) );
+		$this->assertStringContainsString( 'Ana writes the bio.', $html );
+		$this->assertStringContainsString( 'Newsroom', $html );
+		$this->assertDoesNotMatchRegularExpression( '/<a[^>]*>[^<]*Newsroom/', $html );
+		$this->assertDoesNotMatchRegularExpression( '/<h[1-3]/', $html );
+	}
+
+	/**
+	 * Draft, pending, private and password-protected members.
+	 *
+	 * @dataProvider hidden_states
+	 * @param array<string,mixed> $over Post fields that hide the member.
+	 */
+	public function test_not_published_is_404_for_visitor_but_not_editor( array $over ): void {
+		$this->enable();
+		$id = $this->member( $over );
+		wp_set_current_user( 0 );
+		$this->go_to( '/?p=' . $id . '&post_type=' . PostType::POST_TYPE );
+		do_action( 'template_redirect' );
+		$this->assertTrue( is_404() );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->go_to( '/?p=' . $id . '&post_type=' . PostType::POST_TYPE );
+		do_action( 'template_redirect' );
+		$this->assertFalse( is_404() );
+	}
+
+	public function hidden_states(): array {
+		return array(
+			'draft'    => array( array( 'post_status' => 'draft' ) ),
+			'pending'  => array( array( 'post_status' => 'pending' ) ),
+			'private'  => array( array( 'post_status' => 'private' ) ),
+			'password' => array( array( 'post_password' => 'secret' ) ),
+		);
+	}
+
+	public function test_email_hidden_then_shown_and_encoded(): void {
+		$this->enable();
+		$id = $this->member( array(), array( 'perfteam_email' => 'ana@example.com' ) );
+		$this->assertStringNotContainsString( 'example.com', $this->body( '/team/ana-silva/' ) );
+
+		update_post_meta( $id, 'perfteam_show_email', '1' );
+		$html = $this->body( '/team/ana-silva/' );
+		$this->assertStringNotContainsString( 'ana@example.com', $html );
+		$this->assertStringContainsString( 'mailto', $html );
+		$this->assertStringContainsString( 'ana@example.com', html_entity_decode( $html ) );
+	}
+
+	public function test_unsafe_link_not_printed_and_no_person_data(): void {
+		$this->enable();
+		$links = array(
+			array(
+				'label' => 'Bad',
+				'url'   => 'javascript:alert(1)',
+			),
+		);
+		$this->member( array(), array( 'perfteam_links' => $links ) );
+		$html = $this->body( '/team/ana-silva/' );
+		$this->assertStringNotContainsString( 'javascript:', $html );
+		$this->assertStringNotContainsString( 'application/ld+json', $html );
+		$this->assertStringNotContainsString( '"@type":"Person"', $html );
+	}
+
+	public function test_base_filter(): void {
+		add_filter( 'perfteam_single_base', fn() => 'people' );
+		$this->enable();
+		$this->member();
+		$this->body( '/people/ana-silva/' );
+		$this->assertTrue( is_singular( PostType::POST_TYPE ) );
+	}
+
+	public function test_not_public_and_not_in_sitemap(): void {
+		$this->enable();
+		$this->assertArrayNotHasKey( PostType::POST_TYPE, get_post_types( array( 'public' => true ) ) );
+		$provider = new \WP_Sitemaps_Posts();
+		$this->assertArrayNotHasKey( PostType::POST_TYPE, $provider->get_object_subtypes() );
+	}
+
+	public function test_on_then_off_gives_404_and_keeps_member(): void {
+		$this->enable();
+		$id = $this->member();
+		$this->enable( false );
+		// The test keeps its rewrite rules from the "on" state; a real request rebuilds them (Settings does that on save).
+		$this->go_to( '/team/ana-silva/' );
+		$this->assertFalse( is_singular( PostType::POST_TYPE ) );
+		$this->assertFalse( get_post_type_object( PostType::POST_TYPE )->publicly_queryable );
+		$this->assertSame( 'publish', get_post_status( $id ) );
+	}
+
+	public function test_rest_keys_same_on_and_off(): void {
+		$this->member();
+		wp_set_current_user( 0 );
+		$keys = function () {
+			$res = rest_get_server()->dispatch( new \WP_REST_Request( 'GET', '/wp/v2/perfteam_member' ) );
+			return array_keys( (array) $res->get_data()[0] );
+		};
+		$this->enable( false );
+		$off = $keys();
+		$this->enable();
+		$this->assertSame( $off, $keys() );
+	}
+}

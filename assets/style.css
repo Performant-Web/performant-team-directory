@@ -75,3 +75,16 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+.perfteam--page .perfteam__photo {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin-bottom: 1rem;
+}
+
+.perfteam--page .perfteam__contact {
+	list-style: none;
+	margin: 1rem 0 0;
+	padding: 0;
+}

@@ -36,6 +36,7 @@ final class Plugin {
 		}
 		Render\Block::init();
 		Shortcode::init();
+		Single::init();
 
 		/**
 		 * Fires once the plugin has booted.
