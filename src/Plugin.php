@@ -35,6 +35,7 @@ final class Plugin {
 			Admin\Settings::init();
 		}
 		Render\Block::init();
+		Shortcode::init();
 
 		/**
 		 * Fires once the plugin has booted.
