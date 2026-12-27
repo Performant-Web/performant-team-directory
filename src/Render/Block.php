@@ -52,6 +52,10 @@ final class Block {
 	 * Classic themes load every block's stylesheet on every page; ours loads only where the block prints.
 	 */
 	public static function dequeue_style(): void {
+		// Block themes render the content before wp_enqueue_scripts fires: a dequeue then would drop the style our render just asked for.
+		if ( wp_is_block_theme() ) {
+			return;
+		}
 		wp_dequeue_style( self::STYLE_HANDLE );
 	}
 
