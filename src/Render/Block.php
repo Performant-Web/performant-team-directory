@@ -65,7 +65,7 @@ final class Block {
 		$a = array_merge( self::DEFAULTS, $raw );
 
 		$a['layout']       = in_array( $a['layout'], array( 'grid', 'list' ), true ) ? $a['layout'] : 'grid';
-		$a['orderBy']      = in_array( $a['orderBy'], array( 'manual', 'name' ), true ) ? $a['orderBy'] : 'manual';
+		$a['orderBy']      = in_array( $a['orderBy'], array( 'manual', 'name', 'random' ), true ) ? $a['orderBy'] : 'manual';
 		$a['columns']      = self::in_range( $a['columns'], 1, 5, 3 );
 		$a['headingLevel'] = self::in_range( $a['headingLevel'], 2, 4, 3 );
 		$a['department']   = is_string( $a['department'] ) ? sanitize_title( $a['department'] ) : '';

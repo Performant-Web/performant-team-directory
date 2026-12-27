@@ -116,6 +116,38 @@ class BlockTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'perfteam_max_members', $html );
 	}
 
+	public function test_random_order_keeps_the_department_filter() {
+		$this->members( 2, 'Sales' );
+		$this->members( 3, 'Dev' );
+		$_GET['perfteam_dept'] = 'sales';
+		$html                  = $this->block(
+			array(
+				'orderBy'    => 'random',
+				'showFilter' => true,
+			)
+		);
+		$this->assertSame( 2, preg_match_all( '/<li class="perfteam__member"/', $html ) );
+	}
+
+	public function test_unknown_order_by_renders_as_manual() {
+		$this->members( 4 );
+		$errors  = array();
+		$handler = static function ( $no, $str ) use ( &$errors ) {
+			$errors[] = $str;
+			return true;
+		};
+		set_error_handler( $handler ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting,WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- Catches notices in the test.
+		$shuffled = $this->block( array( 'orderBy' => 'shuffle' ) );
+		restore_error_handler();
+		$this->assertSame( array(), $errors );
+		$this->assertSame( $this->block( array( 'orderBy' => 'manual' ) ), $shuffled );
+	}
+
+	public function test_random_with_no_members_is_the_empty_state() {
+		$this->assertSame( '', Block::render_for( array( 'orderBy' => 'random' ), false ) );
+		$this->assertStringContainsString( 'No team members yet', Block::render_for( array( 'orderBy' => 'random' ), true ) );
+	}
+
 	public function test_block_twice() {
 		$this->members( 2 );
 		$this->assertSame( 2, substr_count( $this->block() . $this->block(), '<ul class="perfteam ' ) );

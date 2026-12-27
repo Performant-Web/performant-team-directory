@@ -21,7 +21,7 @@ final class Query {
 	/**
 	 * Members in the requested order.
 	 *
-	 * @param array{department?: string, orderBy?: string} $args `department` is a slug or '' for all; `orderBy` is `manual` or `name`.
+	 * @param array{department?: string, orderBy?: string} $args `department` is a slug or '' for all; `orderBy` is `manual`, `name` or `random`.
 	 * @return array{posts: WP_Post[], cut: bool}
 	 */
 	public static function members( array $args = array() ): array {
@@ -31,14 +31,7 @@ final class Query {
 
 		$query_args = array(
 			'post_type'              => PostType::POST_TYPE,
-			'orderby'                => 'name' === $order_by ? array(
-				'title' => 'ASC',
-				'ID'    => 'ASC',
-			) : array(
-				'menu_order' => 'ASC',
-				'title'      => 'ASC',
-				'ID'         => 'ASC',
-			),
+			'orderby'                => self::orderby( $order_by ),
 			'no_found_rows'          => true,
 			'update_post_meta_cache' => true,
 			'update_post_term_cache' => true,
@@ -101,6 +94,29 @@ final class Query {
 		return array(
 			'posts' => $posts,
 			'cut'   => $cut,
+		);
+	}
+
+	/**
+	 * The `orderby` argument. Random is MySQL RAND(), so the LIMIT applies after the shuffle.
+	 *
+	 * @param string $order_by `manual`, `name` or `random`.
+	 * @return string|array<string,string>
+	 */
+	private static function orderby( string $order_by ) {
+		if ( 'random' === $order_by ) {
+			return 'rand';
+		}
+		if ( 'name' === $order_by ) {
+			return array(
+				'title' => 'ASC',
+				'ID'    => 'ASC',
+			);
+		}
+		return array(
+			'menu_order' => 'ASC',
+			'title'      => 'ASC',
+			'ID'         => 'ASC',
 		);
 	}
 
