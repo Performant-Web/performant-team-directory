@@ -48,7 +48,7 @@ final class Card {
 		$after = (string) ob_get_clean();
 
 		$html  = '<li class="perfteam__member">' . $before . self::photo( $id );
-		$html .= '<h' . $level . ' class="perfteam__name">' . esc_html( $name ) . '</h' . $level . '>';
+		$html .= '<h' . $level . ' class="perfteam__name">' . self::name( $member, $name, $attributes ) . '</h' . $level . '>';
 		$role  = isset( $fields['role'] ) ? (string) $fields['role'] : '';
 		if ( '' !== $role ) {
 			$html .= '<p class="perfteam__role">' . esc_html( $role ) . '</p>';
@@ -60,6 +60,20 @@ final class Card {
 		$html .= self::contact( $fields, ! empty( $attributes['showContact'] ), $name );
 
 		return $html . $after . '</li>';
+	}
+
+	/**
+	 * The name, linked to the member's page when the block asks and the site has member pages.
+	 *
+	 * @param WP_Post             $member     The member.
+	 * @param string              $name       The member's name.
+	 * @param array<string,mixed> $attributes Block attributes.
+	 */
+	private static function name( WP_Post $member, string $name, array $attributes ): string {
+		if ( true !== ( $attributes['linkToPage'] ?? false ) || ! get_option( 'perfteam_single_pages', false ) ) {
+			return esc_html( $name );
+		}
+		return '<a class="perfteam__link" href="' . esc_url( (string) get_permalink( $member ) ) . '">' . esc_html( $name ) . '</a>';
 	}
 
 	/**

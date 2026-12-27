@@ -70,6 +70,14 @@ class CardTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '&lt;b&gt;Ana&lt;/b&gt;', $html );
 	}
 
+	public function test_linked_name_is_escaped() {
+		update_option( 'perfteam_single_pages', true );
+		$html = Card::render( $this->member( '<b>Ana</b>' ), $this->attrs( array( 'linkToPage' => true ) ), 0 );
+		delete_option( 'perfteam_single_pages' );
+		$this->assertStringNotContainsString( '<b>', $html );
+		$this->assertMatchesRegularExpression( '/<a class="perfteam__link" href="[^"]+">&lt;b&gt;Ana&lt;\/b&gt;<\/a>/', $html );
+	}
+
 	public function test_photo_alt_and_size() {
 		$member = $this->member();
 		$att    = $this->photo( 'Ana at her desk' );

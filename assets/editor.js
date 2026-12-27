@@ -111,6 +111,16 @@
 				toggle( 'showBio', __( 'Show bio', TEXT ) ),
 				toggle( 'showContact', __( 'Show contact details', TEXT ) ),
 				toggle( 'showFilter', __( 'Show the department filter', TEXT ) ),
+				el( c.ToggleControl, {
+					key: 'linkToPage',
+					label: __( 'Link names to member pages', TEXT ),
+					help: __( 'Names link only when Team Members → Settings gives each member a page.', TEXT ),
+					checked: !! attrs.linkToPage,
+					onChange: function ( value ) {
+						set( { linkToPage: value } );
+					},
+					__nextHasNoMarginBottom: true,
+				} ),
 			] )
 		);
 

@@ -15,7 +15,8 @@
 		"showBio": { "type": "boolean", "default": true },
 		"showContact": { "type": "boolean", "default": true },
 		"showFilter": { "type": "boolean", "default": false },
-		"headingLevel": { "type": "number", "default": 3 }
+		"headingLevel": { "type": "number", "default": 3 },
+		"linkToPage": { "type": "boolean", "default": false }
 	},
 	"supports": {
 		"html": false,
