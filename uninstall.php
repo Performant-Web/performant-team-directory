@@ -16,7 +16,7 @@ Performant\TeamDirectory\Autoloader::register( __DIR__ . '/src' );
 
 // The version is only needed for the stamp, which uninstall does not write.
 if ( ! defined( 'PERFTEAM_VERSION' ) ) {
-	define( 'PERFTEAM_VERSION', '0.1.0' );
+	define( 'PERFTEAM_VERSION', '0.2.0' );
 }
 
 Performant\TeamDirectory\Lifecycle::uninstall();

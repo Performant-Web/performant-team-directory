@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Performant Team Directory
  * Description:       A fast, accessible team page: staff with photo, role and contact details, in a grid or list, filtered by department. No slider.
- * Version:           0.1.0
+ * Version:           0.2.0
  * Requires at least: 6.8
  * Requires PHP:      8.0
  * Author:            Performant
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PERFTEAM_VERSION', '0.1.0' );
+define( 'PERFTEAM_VERSION', '0.2.0' );
 define( 'PERFTEAM_FILE', __FILE__ );
 define( 'PERFTEAM_DIR', __DIR__ );
 

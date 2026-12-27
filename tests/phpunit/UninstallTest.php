@@ -45,6 +45,7 @@ class UninstallTest extends WP_UnitTestCase {
 	private function set_options( bool $delete ): void {
 		update_option( 'perfteam_delete_data', $delete, false );
 		update_option( 'perfteam_db_version', PERFTEAM_VERSION );
+		update_option( 'perfteam_single_pages', true );
 		set_transient( 'perfteam_cache', 'x' );
 	}
 
@@ -63,6 +64,7 @@ class UninstallTest extends WP_UnitTestCase {
 		$this->assertSame( 'Chef', get_post_meta( $published, 'perfteam_role', true ) );
 		$this->assertFalse( get_option( 'perfteam_delete_data' ) );
 		$this->assertFalse( get_option( 'perfteam_db_version' ) );
+		$this->assertFalse( get_option( 'perfteam_single_pages' ) );
 		$this->assertFalse( get_transient( 'perfteam_cache' ) );
 	}
 

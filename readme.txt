@@ -3,7 +3,7 @@ Tags: team members, staff directory, team page, department, accessible
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -36,6 +36,9 @@ If you tick "When the plugin is deleted, also delete the team members, departmen
 Yes. Put `[perfteam_directory]` in a classic editor, a Text widget or a page builder that runs shortcodes. It prints exactly what the block prints. Attributes: `layout` (grid or list), `columns` (1 to 5), `department` (a department's slug), `order_by` (manual, name or random), `show_bio`, `show_contact`, `show_filter` (yes or no) and `heading_level` (2 to 4). Example: `[perfteam_directory layout="list" show_bio="no" order_by="name"]`.
 
 == Changelog ==
+
+= 0.2.0 =
+* Team Members → Settings: a checkbox, "Give each member a page of their own" (off by default). The pages themselves come next.
 
 = 0.1.0 =
 * A department named `0` lists its members and filters like any other.
