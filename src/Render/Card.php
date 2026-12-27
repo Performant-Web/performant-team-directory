@@ -63,6 +63,42 @@ final class Card {
 	}
 
 	/**
+	 * The member's own page body: photo, role, bio, departments, contact. No name; the theme prints the title.
+	 *
+	 * @param WP_Post $member The member.
+	 */
+	public static function page( WP_Post $member ): string {
+		$id     = (int) $member->ID;
+		$fields = self::fields( $id );
+
+		ob_start();
+		do_action( 'perfteam_before_member', $id );
+		$before = (string) ob_get_clean();
+
+		ob_start();
+		do_action( 'perfteam_after_member', $id );
+		$after = (string) ob_get_clean();
+
+		$html = '<div class="perfteam perfteam--page">' . $before . self::photo( $id );
+		$role = isset( $fields['role'] ) ? (string) $fields['role'] : '';
+		if ( '' !== $role ) {
+			$html .= '<p class="perfteam__role">' . esc_html( $role ) . '</p>';
+		}
+		$bio = Fields::cut_bio( trim( (string) $member->post_excerpt ) );
+		if ( '' !== $bio ) {
+			$html .= '<p class="perfteam__bio">' . esc_html( $bio ) . '</p>';
+		}
+		$terms = get_the_terms( $id, 'perfteam_dept' );
+		$names = is_array( $terms ) ? wp_list_pluck( $terms, 'name' ) : array();
+		if ( $names ) {
+			$html .= '<p class="perfteam__departments">' . esc_html( implode( ', ', $names ) ) . '</p>';
+		}
+		$html .= self::contact( $fields, true, get_the_title( $member ) );
+
+		return $html . $after . '</div>';
+	}
+
+	/**
 	 * The member's fields after the owner's switches, and after the developer filter.
 	 *
 	 * @param int $id Member ID.
