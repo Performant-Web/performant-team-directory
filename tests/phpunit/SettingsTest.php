@@ -178,4 +178,34 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( Settings::privacy_policy(), $content[0]['policy_text'] );
 		$this->assertStringContainsString( 'collects nothing from visitors: no cookies, no forms, no counters.', $content[0]['policy_text'] );
 	}
+
+	public function test_member_page_field_renders_and_saves_autoloaded() {
+		$this->log_in( 'administrator' );
+		delete_option( Settings::SINGLE );
+		ob_start();
+		Settings::single_field();
+		$this->assertStringContainsString( 'Give each member a page of their own', (string) ob_get_clean() );
+
+		update_option( Settings::SINGLE, true );
+		$this->assertTrue( (bool) get_option( Settings::SINGLE ) );
+		$this->assertArrayHasKey( Settings::SINGLE, wp_load_alloptions( true ) );
+	}
+
+	public function test_changing_the_member_page_setting_empties_rewrite_rules_once() {
+		delete_option( Settings::SINGLE );
+		update_option( 'rewrite_rules', array( 'x' => 'y' ) );
+		update_option( Settings::SINGLE, true );
+		$this->assertFalse( get_option( 'rewrite_rules' ) );
+
+		update_option( 'rewrite_rules', array( 'x' => 'y' ) );
+		update_option( Settings::SINGLE, true );
+		$this->assertSame( array( 'x' => 'y' ), get_option( 'rewrite_rules' ) );
+	}
+
+	public function test_first_save_off_leaves_rewrite_rules_alone() {
+		delete_option( Settings::SINGLE );
+		update_option( 'rewrite_rules', array( 'x' => 'y' ) );
+		update_option( Settings::SINGLE, false );
+		$this->assertSame( array( 'x' => 'y' ), get_option( 'rewrite_rules' ) );
+	}
 }

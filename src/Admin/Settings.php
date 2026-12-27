@@ -16,6 +16,7 @@ use Performant\TeamDirectory\PostType;
 final class Settings {
 
 	public const OPTION = 'perfteam_delete_data';
+	public const SINGLE = 'perfteam_single_pages';
 	public const GROUP  = 'perfteam';
 	public const SLUG   = 'perfteam-settings';
 
@@ -28,6 +29,9 @@ final class Settings {
 		add_action( 'admin_init', array( self::class, 'privacy_text' ) );
 		add_filter( 'option_page_capability_' . self::GROUP, array( self::class, 'capability' ) );
 		add_filter( 'pre_update_option_' . self::OPTION, array( self::class, 'add_without_autoload' ), 10, 2 );
+		add_filter( 'pre_update_option_' . self::SINGLE, array( self::class, 'add_autoloaded' ), 10, 2 );
+		add_action( 'update_option_' . self::SINGLE, array( self::class, 'rebuild_rewrite_rules' ) );
+		add_action( 'add_option_' . self::SINGLE, array( self::class, 'rebuild_rewrite_rules' ) );
 	}
 
 	/**
@@ -70,6 +74,24 @@ final class Settings {
 				'show_in_rest'      => false,
 			)
 		);
+		register_setting(
+			self::GROUP,
+			self::SINGLE,
+			array(
+				'type'              => 'boolean',
+				'default'           => false,
+				'sanitize_callback' => 'rest_sanitize_boolean',
+				'show_in_rest'      => false,
+			)
+		);
+		add_settings_section( 'perfteam_member_pages', '', '__return_false', self::SLUG );
+		add_settings_field(
+			self::SINGLE,
+			__( 'Member pages', 'performant-team-directory' ),
+			array( self::class, 'single_field' ),
+			self::SLUG,
+			'perfteam_member_pages'
+		);
 		add_settings_section( 'perfteam_uninstall', '', '__return_false', self::SLUG );
 		add_settings_field(
 			self::OPTION,
@@ -97,6 +119,39 @@ final class Settings {
 	}
 
 	/**
+	 * On the first save, create the option autoloaded: it is read on every request (SPEC §9 v0.2).
+	 *
+	 * @param mixed $value     The sanitised new value.
+	 * @param mixed $old_value The stored value, or the default when there is none.
+	 * @return mixed
+	 */
+	public static function add_autoloaded( $value, $old_value ) {
+		$sentinel = new \stdClass();
+		$stored   = get_option( self::SINGLE, $sentinel );
+		if ( $sentinel === $stored ) {
+			if ( $value ) { // Off is the default; the upgrade step creates the option.
+				add_option( self::SINGLE, $value, '', true );
+			}
+			return $old_value; // Unchanged, so update_option() stops here.
+		}
+		return $value;
+	}
+
+	/**
+	 * Empty the stored rewrite rules; WordPress rebuilds them once on the next request, after the
+	 * post type is registered with the new value. Nothing to do when the option is first added off.
+	 *
+	 * @param mixed $first The old value (update) or the option name (add).
+	 * @param mixed $value The new value (update only).
+	 */
+	public static function rebuild_rewrite_rules( $first = null, $value = true ): void {
+		if ( current_action() === 'add_option_' . self::SINGLE && ! $value ) {
+			return;
+		}
+		delete_option( 'rewrite_rules' );
+	}
+
+	/**
 	 * The raw stored value, or null when the option does not exist.
 	 *
 	 * @return mixed
@@ -117,6 +172,19 @@ final class Settings {
 			checked( (bool) get_option( self::OPTION, false ), true, false ),
 			esc_html__( 'When the plugin is deleted, also delete the team members, departments and settings', 'performant-team-directory' ),
 			esc_html__( 'Photos stay in the Media Library.', 'performant-team-directory' )
+		);
+	}
+
+	/**
+	 * The member-page checkbox and its one line of description.
+	 */
+	public static function single_field(): void {
+		printf(
+			'<label for="%1$s"><input type="checkbox" id="%1$s" name="%1$s" value="1"%2$s> %3$s</label><p class="description">%4$s</p>',
+			esc_attr( self::SINGLE ),
+			checked( (bool) get_option( self::SINGLE, false ), true, false ),
+			esc_html__( 'Give each member a page of their own', 'performant-team-directory' ),
+			esc_html__( 'Each published member gets an address under /team/. Drafts, private and password-protected members stay hidden.', 'performant-team-directory' )
 		);
 	}
 

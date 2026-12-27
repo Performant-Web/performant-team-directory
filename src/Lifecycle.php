@@ -22,12 +22,17 @@ final class Lifecycle {
 	);
 
 	/**
-	 * Upgrade steps, in order: version => callable. Each must be safe to run twice. None exist yet.
+	 * Upgrade steps, in order: version => callable. Each must be safe to run twice.
 	 *
 	 * @return array<string, callable>
 	 */
 	private static function steps(): array {
-		return array();
+		return array(
+			'0.2.0' => static function (): void {
+				// No-op when present; no rewrite flush (the setting starts off).
+				add_option( 'perfteam_single_pages', false, '', true );
+			},
+		);
 	}
 
 	/**
@@ -38,10 +43,13 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Deactivation deletes nothing.
+	 * Deactivation deletes no data (SPEC §14); with member pages on, the stored rewrite rules go so
+	 * the team/ rule leaves with the plugin.
 	 */
 	public static function deactivate(): void {
-		// Intentionally empty: data stays until uninstall (SPEC §14).
+		if ( get_option( 'perfteam_single_pages', false ) ) {
+			delete_option( 'rewrite_rules' );
+		}
 	}
 
 	/**
@@ -82,6 +90,7 @@ final class Lifecycle {
 		$delete_data = (bool) get_option( 'perfteam_delete_data', false );
 
 		delete_option( 'perfteam_delete_data' );
+		delete_option( 'perfteam_single_pages' );
 		delete_option( 'perfteam_db_version' );
 		self::delete_transients();
 
