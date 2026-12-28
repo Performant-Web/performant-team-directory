@@ -244,8 +244,9 @@ class SettingsTest extends WP_UnitTestCase {
 	}
 
 	public function test_member_page_option_is_saved_by_the_same_group() {
-		global $new_whitelist_options;
+		$registered = get_registered_settings();
 
-		$this->assertContains( Settings::SINGLE, $new_whitelist_options[ Settings::GROUP ] );
+		$this->assertArrayHasKey( Settings::SINGLE, $registered );
+		$this->assertSame( Settings::GROUP, $registered[ Settings::SINGLE ]['group'] );
 	}
 }
