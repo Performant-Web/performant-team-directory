@@ -119,6 +119,42 @@ class ShortcodeTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_style_is_printed_once_on_a_classic_theme_after_the_dequeue() {
+		$this->use_theme( 'perfteam-classic' );
+		$this->assertFalse( wp_is_block_theme() );
+		$this->member( 'A' );
+		do_action( 'wp_enqueue_scripts' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook. Block::dequeue_style() runs at priority 100, as on a classic page load.
+		$html = do_shortcode( '[perfteam_directory]' ); // the_content runs after wp_head.
+		$this->assertStringContainsString( '<ul class="perfteam', $html );
+		$this->assertContains( 'performant-team-directory-style', wp_styles()->queue );
+		ob_start();
+		print_late_styles();
+		$printed = (string) ob_get_clean();
+		$this->assertSame( 1, substr_count( $printed, "id='performant-team-directory-style-css'" ) );
+	}
+
+	public function test_block_theme_keeps_the_style_when_the_dequeue_runs_after_the_render() {
+		$this->use_theme( 'twentytwentyfour' );
+		$this->assertTrue( wp_is_block_theme() );
+		$this->member( 'A' );
+		do_shortcode( '[perfteam_directory]' ); // Block themes render the content before wp_enqueue_scripts.
+		do_action( 'wp_enqueue_scripts' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook. dequeue_style() must not drop what the render asked for.
+		$this->assertContains( 'performant-team-directory-style', wp_styles()->queue );
+	}
+
+	public function test_filter_cannot_add_an_invalid_value() {
+		$this->member( 'A' );
+		$force = static function ( array $a ): array {
+			$a['columns'] = 99;
+			return $a;
+		};
+		add_filter( 'perfteam_shortcode_attributes', $force );
+		$html = do_shortcode( '[perfteam_directory columns="2"]' );
+		remove_filter( 'perfteam_shortcode_attributes', $force );
+		$this->assertStringContainsString( '--perfteam-columns:3', $html );
+		$this->assertStringNotContainsString( '99', $html );
+	}
+
 	public function test_emails() {
 		$off = $this->member( 'Offmem' );
 		$on  = $this->member( 'Onmem' );
@@ -128,6 +164,11 @@ class ShortcodeTest extends WP_UnitTestCase {
 		$html = do_shortcode( '[perfteam_directory]' );
 		$this->assertStringNotContainsString( 'bob@example.com', $html );
 		$this->assertStringNotContainsString( 'ana@example.com', $html );
+		// Positive control: the switched-on address is rendered, obfuscated, so the absence above means something.
+		$this->assertStringContainsString( 'Onmem', $html );
+		$decoded = rawurldecode( html_entity_decode( $html ) );
+		$this->assertStringContainsString( 'href="mailto:ana@example.com"', $decoded );
+		$this->assertStringContainsString( '>ana@example.com</a>', $decoded );
 	}
 
 	public function test_empty_state() {
@@ -153,15 +194,30 @@ class ShortcodeTest extends WP_UnitTestCase {
 	public function test_feed_has_no_email() {
 		$id = $this->member( 'Ana' );
 		update_post_meta( $id, 'perfteam_email', 'ana@example.com' );
-		self::factory()->post->create( array( 'post_content' => '[perfteam_directory]' ) );
-		$feed = $this->get_feed();
+		$on = $this->member( 'Ben' );
+		update_post_meta( $on, 'perfteam_email', 'ben@example.com' );
+		update_post_meta( $on, 'perfteam_show_email', '1' );
+		$post = self::factory()->post->create( array( 'post_content' => '[perfteam_directory]' ) );
+		// The feed template prints nothing under the test harness, so check the content the feed would print for the post.
+		$feed = $this->feed_content( $post );
+		// Positive control: the shortcode rendered into the feed, so the absence below is meaningful.
+		$this->assertStringContainsString( 'Ana', $feed );
 		$this->assertStringNotContainsString( 'ana@example.com', $feed );
+		$this->assertStringNotContainsString( 'ben@example.com', $feed );
 	}
 
-	private function get_feed(): string {
-		$this->go_to( '/?feed=rss2' );
-		ob_start();
-		do_feed_rss2( false );
-		return (string) ob_get_clean();
+	private function use_theme( string $stylesheet ): void {
+		register_theme_directory( __DIR__ . '/fixtures/themes' );
+		wp_clean_themes_cache();
+		switch_theme( $stylesheet );
+	}
+
+	private function feed_content( int $post_id ): string {
+		global $post;
+		$post = get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Setting up the loop, as the feed does.
+		setup_postdata( $post );
+		$content = get_the_content_feed( 'rss2' );
+		wp_reset_postdata();
+		return $content;
 	}
 }
