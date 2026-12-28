@@ -19,6 +19,10 @@ Team Members → Settings has one checkbox: whether deleting the plugin also del
 
 Add the "Team Directory" block to any page. Settings: layout (grid or list), members per line (1 to 5, grid only), department, order (your own order, by name, or random; a page-cache plugin may show the same random order to every visitor until the cache is cleared), show bio, show contact details, show the department filter, and the heading level for names (2 to 4). The filter is made of plain links and needs no JavaScript. A list shows up to 100 members; administrators see a note when it is cut. The stylesheet loads only on pages that have the block.
 
+= A page for each member =
+
+Team Members → Settings has a checkbox, "Give each member a page of their own". It is off by default. When it is on, each published member has a page at `/team/<name>/`, showing their photo, role, departments, bio and the contact details you chose to show. The Team Directory block and the shortcode have a "link names to the member's page" option (`link_to_page` in the shortcode). The pages are left out of the sitemap and print no `Person` data. Draft, pending, private and password-protected members get a "not found" page for visitors. Switching the setting off hides the pages again and keeps your members.
+
 = Privacy =
 
 A team page shows personal details. Get each person's agreement before you publish their details. To remove a person's data, delete their member post.

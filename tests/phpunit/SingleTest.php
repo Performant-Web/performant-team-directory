@@ -90,7 +90,8 @@ class SingleTest extends WP_UnitTestCase {
 
 	public function test_published_member_renders(): void {
 		$this->enable();
-		$id   = $this->member( array(), array( 'perfteam_role' => 'Editor' ) );
+		$id = $this->member( array(), array( 'perfteam_role' => 'Editor' ) );
+		set_post_thumbnail( $id, self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg', $id ) );
 		$term = self::factory()->term->create(
 			array(
 				'taxonomy' => PostType::TAXONOMY,
@@ -102,6 +103,8 @@ class SingleTest extends WP_UnitTestCase {
 		$this->assertTrue( is_singular( PostType::POST_TYPE ) );
 		$this->assertStringContainsString( 'Ana writes the bio.', $html );
 		$this->assertStringContainsString( 'Newsroom', $html );
+		$this->assertStringContainsString( 'Editor', $html );
+		$this->assertMatchesRegularExpression( '/<img[^>]*\swidth="\d+"[^>]*\sheight="\d+"|<img[^>]*\sheight="\d+"[^>]*\swidth="\d+"/', $html );
 		$this->assertDoesNotMatchRegularExpression( '/<a[^>]*>[^<]*Newsroom/', $html );
 		$this->assertDoesNotMatchRegularExpression( '/<h[1-3]/', $html );
 	}
@@ -116,9 +119,18 @@ class SingleTest extends WP_UnitTestCase {
 		$this->enable();
 		$id = $this->member( $over );
 		wp_set_current_user( 0 );
+		$codes  = array();
+		$record = function ( $header, $code ) use ( &$codes ) {
+			$codes[] = $code;
+			return $header;
+		};
+		add_filter( 'status_header', $record, 10, 2 );
 		$this->go_to( '/?p=' . $id . '&post_type=' . PostType::POST_TYPE );
 		do_action( 'template_redirect' );
+		remove_filter( 'status_header', $record, 10 );
 		$this->assertTrue( is_404() );
+		$this->assertContains( 404, $codes );
+		// nocache_headers() returns before its filter when output has started (always so under PHPUnit), so it cannot be asserted here.
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->go_to( '/?p=' . $id . '&post_type=' . PostType::POST_TYPE );
@@ -181,7 +193,11 @@ class SingleTest extends WP_UnitTestCase {
 		$this->enable();
 		$id = $this->member();
 		$this->enable( false );
-		// The test keeps its rewrite rules from the "on" state; a real request rebuilds them (Settings does that on save).
+		// Settings rebuilds the rules on save; do the same here.
+		flush_rewrite_rules( false );
+		// In this harness the old team/ rules stay in wp_rewrite after re-registering, and go_to() does not
+		// set is_404() for the old address, so assert the type has no rewrite and the old address is not a member page.
+		$this->assertFalse( get_post_type_object( PostType::POST_TYPE )->rewrite );
 		$this->go_to( '/team/ana-silva/' );
 		$this->assertFalse( is_singular( PostType::POST_TYPE ) );
 		$this->assertFalse( get_post_type_object( PostType::POST_TYPE )->publicly_queryable );
@@ -199,5 +215,34 @@ class SingleTest extends WP_UnitTestCase {
 		$off = $keys();
 		$this->enable();
 		$this->assertSame( $off, $keys() );
+	}
+
+	/**
+	 * Queries a page adds: a member with photo, role and a department against an ordinary post with a photo (SPEC §10).
+	 */
+	public function test_member_page_adds_at_most_three_queries(): void {
+		$this->enable();
+		$file = DIR_TESTDATA . '/images/canola.jpg';
+		$id   = $this->member( array(), array( 'perfteam_role' => 'Editor' ) );
+		set_post_thumbnail( $id, self::factory()->attachment->create_upload_object( $file, $id ) );
+		$term = self::factory()->term->create( array( 'taxonomy' => PostType::TAXONOMY ) );
+		wp_set_object_terms( $id, array( $term ), PostType::TAXONOMY );
+		$post = self::factory()->post->create( array( 'post_name' => 'plain-post' ) );
+		set_post_thumbnail( $post, self::factory()->attachment->create_upload_object( $file, $post ) );
+
+		$measure = function ( string $url ): int {
+			global $wpdb;
+			wp_cache_flush();
+			$this->go_to( '/' );
+			$before = $wpdb->num_queries;
+			$this->body( $url );
+			return $wpdb->num_queries - $before;
+		};
+		$this->body( '/team/ana-silva/' );
+		$this->body( '/plain-post/' );
+		$member_queries = $measure( '/team/ana-silva/' );
+		$post_queries   = $measure( '/plain-post/' );
+		fwrite( STDERR, "\nQueries: member page $member_queries, ordinary post $post_queries\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$this->assertLessThanOrEqual( 3, $member_queries - $post_queries );
 	}
 }
