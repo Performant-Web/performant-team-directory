@@ -1,5 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { clearDebugLog, readDebugLog, siteLanguage } from '../utils/debug-log';
+import { clearDebugLog, readDebugLog, siteLanguage, testsCli, wpCli } from '../utils/debug-log';
 import { setPluginStatus } from '../utils/main-flow';
 
 // Org pain suite, textdomain (QUALITY §3): in German, the admin, our Settings screen and the front end
@@ -16,7 +16,12 @@ test.describe( 'Org pain suite: text domain', () => {
 		siteLanguage( 'de_DE' );
 	} );
 
-	test.afterAll( () => siteLanguage( 'en_US' ) );
+	test.afterAll( () => {
+		siteLanguage( 'en_US' );
+		// Nothing of the spec stays behind: the test translation files and the German site language.
+		expect( testsCli( 'test -e wp-content/languages/de_DE.l10n.php && echo yes || echo no' ).trim(), 'core German file removed' ).toBe( 'no' );
+		expect( wpCli( 'option get WPLANG' ).trim(), 'site language restored' ).toBe( '' );
+	} );
 
 	test( 'no early text-domain loading of ours in a non-English locale', async ( { browser, page } ) => {
 		clearDebugLog();
