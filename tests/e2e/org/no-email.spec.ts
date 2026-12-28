@@ -1,5 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { mailCalls, mailLogger, runDueCron } from '../utils/debug-log';
+import { mailCalls, mailLogger, runDueCron, testsCli, wpCli } from '../utils/debug-log';
 import { mainFlow, setPluginStatus } from '../utils/main-flow';
 
 // Org pain suite, no-email (QUALITY §3, SPEC §3 P3): SPEC names no wp_mail() call, so the allowed list is
@@ -11,6 +11,16 @@ import { mainFlow, setPluginStatus } from '../utils/main-flow';
 const OURS = 'plugins/performant-team-directory/';
 const SETTINGS = '/wp-admin/edit.php?post_type=perfteam_member&page=perfteam-settings';
 
+/**
+ * The logger must be loaded, or an empty log proves nothing: one wp_mail() from WP-CLI has to be
+ * recorded, and only that call. Its log is then cleared for the flows.
+ */
+function probeLogger(): void {
+	wpCli( `eval 'wp_mail( "probe@example.com", "perfteam logger probe", "probe" );'` );
+	const calls = mailCalls();
+	expect( calls.map( ( call ) => [ call.subject, call.recipients ] ), 'the logger records the probe call' ).toEqual( [ [ 'perfteam logger probe', 1 ] ] );
+}
+
 test.describe( 'Org pain suite: no email', () => {
 	test.describe.configure( { timeout: 300_000 } );
 
@@ -18,11 +28,13 @@ test.describe( 'Org pain suite: no email', () => {
 
 	test.afterAll( async ( { requestUtils } ) => {
 		mailLogger( 'off' );
+		expect( testsCli( 'test -e wp-content/mu-plugins/perfteam-mail.php && echo yes || echo no' ).trim(), 'logger removed' ).toBe( 'no' );
 		await setPluginStatus( requestUtils, 'active' );
 		await requestUtils.deleteAllPages();
 	} );
 
 	test( 'activation, the main flow, a settings save and cron send no email', async ( { browser, page, admin, editor, requestUtils } ) => {
+		probeLogger();
 		await setPluginStatus( requestUtils, 'inactive' );
 		mailCalls();
 
