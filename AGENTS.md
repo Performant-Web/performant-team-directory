@@ -48,7 +48,7 @@ Follow the factory's [`RISK.md`](https://github.com/Performant-Web/factory/blob/
 - Never link to a URL that is not `http` or `https` (SPEC §7).
 - Never make the filter require JavaScript (SPEC §7).
 - Never delete a member when they leave (SPEC §7).
-- Never send data off the site for us. No telemetry, opt-in or not (factory#339). Support context comes from the Copy diagnostics block the user pastes.
+- Never send data off the site for us. No telemetry, opt-in or not (factory#339). This plugin has no Copy diagnostics block (SPEC §9, CORE line), so support context is what the user writes in the forum: WordPress and PHP versions, theme.
 - Never push to `main`, add `lead-approved` or `mike-approved` yourself, or change CI to make a failing test pass.
 
 ## Community contributions (this repo is public)
