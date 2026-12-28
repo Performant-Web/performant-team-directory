@@ -235,7 +235,7 @@ New features continue the numbering. v0.2 is done when every box below is ticked
 
 - **Components** (13, one job each; CORE excluded): `PostType` (the post type and taxonomy), `Fields` (register, sanitise and read the member's details), `Admin\DetailsBox` (the meta box), `Admin\Columns` (photo, role and department columns in the list), `Admin\Settings` (F7's checkbox), `Query` (the member query: department, order, cap), `Contact` (email, phone and link building and protection), `Filter` (the department links), `Render\Card` (one member's markup), `Render\Block` (the block's render callback and attribute checks), `assets/editor.js` (the block's editor part, a server-render preview and the inspector controls), `assets/style.css` (front-end styles), `Lifecycle` (activation, upgrade, uninstall).
 - **CORE:** C1, C2, C12, C13 (privacy text). The rest of CORE is not needed. How CORE reaches this repo is settled when the repo is created.
-- **No front-end script.** One stylesheet loads only on pages with the block (`wp_enqueue_block_style` on the block).
+- **No front-end script.** One stylesheet (from `assets/block.json`) loads only on pages where the block or the shortcode prints, and on a member's own page (v0.2). Classic themes drop it from every page first (`Render\Block::dequeue_style`), and the render adds it back where it is needed.
 - **Post type** `perfteam_member`: `public` false, `show_ui` true, `show_in_rest` true, `publicly_queryable` false (no single page, no archive, no sitemap entry), supports title, editor off, excerpt, thumbnail, page-attributes. Taxonomy `perfteam_dept`: non-hierarchical, `show_in_rest` true, `public` false.
 - **Data.**
 
@@ -246,8 +246,9 @@ New features continue the numbering. v0.2 is done when every box below is ticked
 | Details | post meta `perfteam_role`, `perfteam_email`, `perfteam_show_email`, `perfteam_phone`, `perfteam_show_phone`, `perfteam_links` (a list of up to six label and address pairs); none registered for REST | empty | only when ticked |
 | Delete data on uninstall | option `perfteam_delete_data` (autoload off) | off | yes, always |
 | Schema version | option `perfteam_db_version` (autoload on; CORE C12) | set on activation | yes, always |
+| Member pages (v0.2) | option `perfteam_single_pages` (autoload on) | off | yes, always |
 
-No custom tables, no transients, no scheduled events, no uploads folder.
+No custom tables, no scheduled events, no uploads folder. One transient, kept one minute, holds the Details box's errors after a failed save; uninstall clears every `perfteam_` transient.
 
 - **REST:** none of our own. WordPress's own routes for the post type and taxonomy exist, and show published members' title, excerpt and featured image id only.
 - **Hooks for developers** (public API, STANDARDS N7). Filters: `perfteam_capability` (the setting's capability), `perfteam_max_members( int $max )`, `perfteam_query_args( array $args, array $attributes )`, `perfteam_member_fields( array $fields, int $post_id )` (receives only what the page may show: the email is already off unless switched on). Action: `perfteam_before_member( int $post_id )` and `perfteam_after_member( int $post_id )`. Nothing else is promised in v0.1.
@@ -358,9 +359,9 @@ Edge cases to test: no members; one member; 100 and 101 members; a very long nam
 
 ## 14. Install, upgrade, deactivate, uninstall
 
-- **Install:** registers the post type and taxonomy and flushes nothing (no rewrite rules are needed: nothing is public). Sets `perfteam_db_version`. Creates nothing else.
-- **Upgrade:** none yet; the first release sets the version, and later versions run versioned, idempotent steps (CORE C12), each tested from every released version.
-- **Deactivate:** nothing is deleted; members stay in the database and the block prints nothing while the plugin is off.
+- **Install:** registers the post type and taxonomy and flushes nothing (no rewrite rules are needed while member pages are off). Activation runs the upgrade below: it sets `perfteam_db_version` and, from v0.2, adds `perfteam_single_pages` as off. Creates nothing else.
+- **Upgrade:** versioned, idempotent steps (`Lifecycle::steps()`, CORE C12) run when the stored version is older than the plugin's. Each is tested from every released version. The first step is 0.2.0 (see v0.2 below).
+- **Deactivate:** nothing is deleted; members stay in the database. The block prints nothing while the plugin is off, and the shortcode is not registered, so `[perfteam_directory]` shows as its own text on the page until the plugin is active again.
 - **Uninstall:** as F7. With the box off, only `perfteam_delete_data`, `perfteam_db_version` and any transients go. With it on, the members, departments, term links, details meta and all options go; the Media Library is left alone.
 
 **v0.2:** the upgrade step sets `perfteam_db_version` to the v0.2 value and adds `perfteam_single_pages` as off; it is idempotent, flushes nothing, and is tested from a v0.1 database. Deactivate: the rewrite rule goes with the plugin and nothing is deleted. Uninstall: as F7; `perfteam_single_pages` is one more option that always goes.

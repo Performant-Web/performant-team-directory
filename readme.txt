@@ -13,7 +13,7 @@ A fast, accessible team page: staff with photo, role and contact details, in a g
 
 Performant Team Directory is in development and not yet released.
 
-Team Members → Settings has one checkbox: whether deleting the plugin also deletes your team.
+Team Members → Settings has two checkboxes: whether deleting the plugin also deletes your team, and whether each member gets a page of their own (off by default).
 
 = The Team Directory block =
 
@@ -21,35 +21,35 @@ Add the "Team Directory" block to any page. Settings: layout (grid or list), mem
 
 = A page for each member =
 
-Team Members → Settings has a checkbox, "Give each member a page of their own". It is off by default. When it is on, each published member has a page at `/team/<name>/`, showing their photo, role, departments, bio and the contact details you chose to show. The Team Directory block and the shortcode have a "link names to the member's page" option (`link_to_page` in the shortcode). The pages are left out of the sitemap and print no `Person` data. Draft, pending, private and password-protected members get a "not found" page for visitors. Switching the setting off hides the pages again and keeps your members.
+Team Members → Settings has a checkbox, "Give each member a page of their own". It is off by default. When it is on, each published member has a page at `/team/<name>/`, showing their photo, role, departments, bio and the contact details you chose to show. The Team Directory block and the shortcode have a "Link names to member pages" option (`link_to_page` in the shortcode); names are plain text while the setting is off. The pages are left out of the sitemap and print no `Person` data. Draft, pending, private and password-protected members get a "not found" page for visitors. Switching the setting off hides the pages again and keeps your members.
 
 = Privacy =
 
-A team page shows personal details. Get each person's agreement before you publish their details. To remove a person's data, delete their member post.
+A team page shows personal details. Get each person's agreement before you publish their details. To take a person off the page but keep their details, set them to Draft. To remove their data, delete their member post; the photo stays in the Media Library, so delete it there too.
 
 == Frequently Asked Questions ==
 
 = What happens to my team when I delete the plugin? =
 
-By default, nothing is lost: deleting the plugin removes only its own settings (the "delete data" setting, the version stamp and cached values). Your members, departments and their details stay in the database, so installing the plugin again brings them back.
+By default, nothing is lost: deleting the plugin removes only its own settings (the "delete data" setting, the member-pages setting, the version stamp and cached values). Your members, departments and their details stay in the database, so installing the plugin again brings them back.
 
 If you tick "When the plugin is deleted, also delete the team members, departments and settings" under Team Members → Settings, deleting the plugin also removes every team member (in any status, including drafts and trash), every department, and all members' details. Photos stay in your Media Library either way.
 
 = Can I use it without the block editor? =
 
-Yes. Put `[perfteam_directory]` in a classic editor, a Text widget or a page builder that runs shortcodes. It prints exactly what the block prints. Attributes: `layout` (grid or list), `columns` (1 to 5), `department` (a department's slug), `order_by` (manual, name or random), `show_bio`, `show_contact`, `show_filter` (yes or no) and `heading_level` (2 to 4). Example: `[perfteam_directory layout="list" show_bio="no" order_by="name"]`.
+Yes. Put `[perfteam_directory]` in a classic editor, a Text widget or a page builder that runs shortcodes. It prints exactly what the block prints. Attributes: `layout` (grid or list), `columns` (1 to 5), `department` (a department's slug), `order_by` (manual, name or random), `show_bio`, `show_contact`, `show_filter` (yes or no), `heading_level` (2 to 4) and `link_to_page` (yes or no; it links names only when member pages are on). Example: `[perfteam_directory layout="list" show_bio="no" order_by="name"]`.
 
 == Changelog ==
 
 = 0.2.0 =
-* Team Members → Settings: a checkbox, "Give each member a page of their own" (off by default). The pages themselves come next.
+* New: a page for each member, at `/team/<name>/`. Off by default; turn it on under Team Members → Settings. It shows the photo, role, departments, bio and the contact details you chose to show. Drafts, pending, private and password-protected members get a "not found" page, and member pages are not added to your sitemap.
+* New: "Link names to member pages" on the Team Directory block and on the shortcode.
+* New: order the team at random in the block and the shortcode. A page-cache plugin may show the same random order to every visitor until its cache is cleared.
+* New: the `[perfteam_directory]` shortcode, for classic editors, text widgets and page builders that run shortcodes. It shows the same team page as the block.
 
 = 0.1.0 =
-* A department named `0` lists its members and filters like any other.
-* Team Members → Settings: one checkbox, whether deleting the plugin also deletes your team; and a suggested text for your privacy policy.
-* The REST API no longer returns a password-protected member to a visitor on the single-item route; it returns the same 404 as a missing member.
-* The Team Directory block: grid or list, department filter, no front-end script.
-* In development.
-* The Details box on the member screen: role, email, phone and links.
-* The member list shows a photo, role and order column; order is sortable.
-* Lifecycle: version stamp, deactivation that deletes nothing, and uninstall.
+* The Team Directory block: a grid or a list, filtered by department with plain links that need no JavaScript. No slider and no front-end script.
+* Team Members: each person's name, role, photo, department, short bio, and optional email, phone and up to six links. Contact details show only when you switch them on for that person.
+* Team Members → Settings: a checkbox for whether deleting the plugin also deletes your team, and suggested text for your privacy policy.
+* The Team Members list shows photo, role and order columns; order can be sorted.
+* Deactivating the plugin deletes nothing. Deleting it removes only its own settings, unless you chose to delete the team too.
