@@ -208,4 +208,44 @@ class SettingsTest extends WP_UnitTestCase {
 		update_option( Settings::SINGLE, false );
 		$this->assertSame( array( 'x' => 'y' ), get_option( 'rewrite_rules' ) );
 	}
+
+	/**
+	 * The capability options.php checks before saving the group (wp-admin/options.php).
+	 */
+	private function options_page_capability(): string {
+		return (string) apply_filters( 'option_page_capability_' . Settings::GROUP, 'manage_options' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+	}
+
+	public function test_options_page_capability_is_wired_to_the_plugin_filter() {
+		$this->assertNotFalse( has_filter( 'option_page_capability_' . Settings::GROUP, array( Settings::class, 'capability' ) ) );
+	}
+
+	public function test_options_page_needs_manage_options_by_default() {
+		$this->assertSame( 'manage_options', $this->options_page_capability() );
+
+		$this->log_in( 'editor' );
+		$this->assertFalse( current_user_can( $this->options_page_capability() ) );
+	}
+
+	public function test_lowered_capability_lets_options_php_save_for_an_editor() {
+		add_filter( 'perfteam_capability', static fn() => 'edit_posts' );
+		$this->log_in( 'editor' );
+
+		$this->assertSame( 'edit_posts', $this->options_page_capability() );
+		$this->assertTrue( current_user_can( $this->options_page_capability() ) );
+	}
+
+	public function test_raised_capability_is_enforced_by_options_php() {
+		add_filter( 'perfteam_capability', static fn() => 'perfteam_test_only' );
+		$this->log_in( 'administrator' );
+
+		$this->assertSame( 'perfteam_test_only', $this->options_page_capability() );
+		$this->assertFalse( current_user_can( $this->options_page_capability() ) );
+	}
+
+	public function test_member_page_option_is_saved_by_the_same_group() {
+		global $new_whitelist_options;
+
+		$this->assertContains( Settings::SINGLE, $new_whitelist_options[ Settings::GROUP ] );
+	}
 }
