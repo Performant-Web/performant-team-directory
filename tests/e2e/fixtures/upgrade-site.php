@@ -1,8 +1,12 @@
 <?php
 /**
  * Test-only: the database of a 0.1.0 site and a snapshot of it, for tests/e2e/org/upgrade.spec.ts.
- * Run with `wp --skip-plugins=performant-team-directory eval-file <this file> seed|snapshot`, so reading the
- * site never runs our upgrade. Prints JSON.
+ * Run with `wp --skip-plugins=performant-team-directory eval-file <this file> seed|snapshot|restore`, so
+ * reading the site never runs our upgrade. Prints JSON.
+ *
+ * seed touches only what the spec creates (titles starting "Upgrade", the two "Upgrade" departments); other
+ * members and departments on the site are left alone. It records the three options it changes, and restore
+ * puts them back exactly (value and autoload, or absent), then removes what the spec made.
  *
  * Uses WordPress functions only (not our classes), so it sees what an older release would have stored.
  *
@@ -19,13 +23,73 @@ if ( ! taxonomy_exists( 'perfteam_dept' ) ) {
 	register_taxonomy( 'perfteam_dept', 'perfteam_member', array( 'public' => false ) );
 }
 
+/** The options the upgrade touches, which the spec puts back afterwards. */
+function perfteam_e2e_options(): array {
+	return array( 'perfteam_delete_data', 'perfteam_db_version', 'perfteam_single_pages' );
+}
+
+/** The spec's posts (titled Upgrade) and departments, and nothing else. */
+function perfteam_e2e_delete_content(): void {
+	global $wpdb;
+	$ids = $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type IN ( 'perfteam_member', 'page', 'attachment' ) AND post_title LIKE 'Upgrade%'" );
+	foreach ( $ids as $id ) {
+		wp_delete_post( (int) $id, true );
+	}
+	foreach ( array( 'Upgrade Sales', 'Upgrade Design' ) as $name ) {
+		$term = get_term_by( 'name', $name, 'perfteam_dept' );
+		if ( $term ) {
+			wp_delete_term( (int) $term->term_id, 'perfteam_dept' );
+		}
+	}
+}
+
+/** Keep each option's stored value and autoload column as they are, absent included, so restore can rewrite them exactly. */
+function perfteam_e2e_save_options(): void {
+	global $wpdb;
+	$saved = array();
+	foreach ( perfteam_e2e_options() as $name ) {
+		$row           = $wpdb->get_row( $wpdb->prepare( "SELECT option_value, autoload FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+		$saved[ $name ] = $row ? array( 'value' => $row->option_value, 'autoload' => $row->autoload ) : null;
+	}
+	add_option( 'perfteam_e2e_upgrade_saved', $saved, '', 'no' );
+}
+
+function perfteam_e2e_restore_options(): void {
+	global $wpdb;
+	$saved = get_option( 'perfteam_e2e_upgrade_saved', false );
+	if ( ! is_array( $saved ) ) {
+		return;
+	}
+	foreach ( perfteam_e2e_options() as $name ) {
+		delete_option( $name );
+		if ( ! empty( $saved[ $name ] ) ) {
+			$wpdb->insert(
+				$wpdb->options,
+				array(
+					'option_name'  => $name,
+					'option_value' => $saved[ $name ]['value'],
+					'autoload'     => $saved[ $name ]['autoload'],
+				)
+			);
+			wp_cache_delete( $name, 'options' );
+			wp_cache_delete( 'alloptions', 'options' );
+		}
+	}
+	delete_option( 'perfteam_e2e_upgrade_saved' );
+}
+
+if ( 'restore' === $perfteam_mode ) {
+	perfteam_e2e_delete_content();
+	perfteam_e2e_restore_options();
+	echo wp_json_encode( array( 'restored' => true ) );
+	return;
+}
+
 if ( 'seed' === $perfteam_mode ) {
-	foreach ( $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type IN ( 'perfteam_member', 'page' ) AND post_title LIKE 'Upgrade%' OR post_type = 'perfteam_member'" ) as $perfteam_id ) {
-		wp_delete_post( (int) $perfteam_id, true );
-	}
-	foreach ( get_terms( array( 'taxonomy' => 'perfteam_dept', 'hide_empty' => false, 'fields' => 'ids' ) ) as $perfteam_term ) {
-		wp_delete_term( (int) $perfteam_term, 'perfteam_dept' );
-	}
+	perfteam_e2e_delete_content();
+	// A run that stopped before its restore leaves the real values in the saved record: put them back first.
+	perfteam_e2e_restore_options();
+	perfteam_e2e_save_options();
 	delete_option( 'perfteam_single_pages' );
 	update_option( 'perfteam_delete_data', true, false );
 	update_option( 'perfteam_db_version', '0.1.0', true );
@@ -86,7 +150,7 @@ if ( 'seed' === $perfteam_mode ) {
 	return;
 }
 
-// Snapshot: every member with its fields, and the options we keep.
+// Snapshot: the spec's members with their fields (other members on the site are not its business), and the options we keep.
 $perfteam_out = array( 'members' => array() );
 $perfteam_ids = get_posts(
 	array(
@@ -98,6 +162,9 @@ $perfteam_ids = get_posts(
 	)
 );
 foreach ( $perfteam_ids as $perfteam_post ) {
+	if ( 0 !== strpos( $perfteam_post->post_title, 'Upgrade' ) ) {
+		continue;
+	}
 	$perfteam_meta = array();
 	foreach ( array( 'role', 'email', 'show_email', 'phone', 'show_phone', 'links' ) as $perfteam_key ) {
 		$perfteam_meta[ $perfteam_key ] = get_post_meta( $perfteam_post->ID, 'perfteam_' . $perfteam_key, true );

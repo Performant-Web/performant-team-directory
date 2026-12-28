@@ -8,21 +8,52 @@ import { testsCli, wpCli } from '../utils/debug-log';
 // release, then each released version gets its own builder).
 const FIXTURE = 'wp-content/plugins/performant-team-directory/tests/e2e/fixtures/upgrade-site.php';
 const STARTING_POINTS = [ '0.1.0' ];
+// Created by this spec as a bystander: the seed must leave it alone, and afterAll removes it.
+const BYSTANDER_MEMBER = 'Bystander Pat';
+const BYSTANDER_DEPT = 'Bystander Dept';
 
 type Option = { exists: boolean; value: unknown; autoload: boolean };
 type Snapshot = { members: unknown[]; options: Record< string, Option > };
 
 // Without our plugin loaded, so that reading the site never runs the upgrade; a request does.
-function fixture( mode: 'seed' | 'snapshot' ): any {
+function fixture( mode: 'seed' | 'snapshot' | 'restore' ): any {
 	return JSON.parse( testsCli( `wp --skip-plugins=performant-team-directory eval-file ${ FIXTURE } ${ mode }` ) );
+}
+
+// Without our plugin loaded: a request that loads it runs the upgrade, so checks between the seed and the
+// upgrade must not load it.
+function quietCli( command: string ): string {
+	return testsCli( `wp --skip-plugins=performant-team-directory ${ command } || true` );
+}
+
+// Titles of the posts of one WP-CLI listing (arguments after `wp post list`).
+function postTitles( args: string ): string[] {
+	return wpCli( `post list ${ args } --field=post_title` ).split( '\n' ).filter( Boolean );
 }
 
 test.describe( 'Org pain suite: upgrade', () => {
 	test.describe.configure( { timeout: 300_000 } );
 
+	let bystanderId = '';
+	let bystanderTerm = '';
+	let originalOptions: Record< string, Option > = {};
+
+	test.beforeAll( () => {
+		bystanderId = wpCli( `post create --post_type=perfteam_member --post_status=publish --post_title='${ BYSTANDER_MEMBER }' --porcelain` ).trim();
+		bystanderTerm = wpCli( `term create perfteam_dept '${ BYSTANDER_DEPT }' --porcelain` ).trim();
+		// Read after the lines above, which may have run an upgrade on a site that is not yet current.
+		originalOptions = fixture( 'snapshot' ).options;
+	} );
+
 	for ( const from of STARTING_POINTS ) {
 		test( `from ${ from } keeps data and settings`, async ( { admin, page } ) => {
 			const { page: teamUrl } = fixture( 'seed' );
+			expect( quietCli( `post get ${ bystanderId } --field=post_status` ).trim(), 'bystander member survives the seed' ).toBe( 'publish' );
+			expect(
+				quietCli( `eval 'register_taxonomy( "perfteam_dept", "perfteam_member", array( "public" => false ) ); echo term_exists( ${ bystanderTerm }, "perfteam_dept" ) ? "yes" : "no";'` ).trim(),
+				'bystander department survives the seed'
+			).toBe( 'yes' );
+
 			const before: Snapshot = fixture( 'snapshot' );
 			expect( before.members ).toHaveLength( 4 );
 			expect( before.options.perfteam_db_version.value ).toBe( from );
@@ -59,6 +90,23 @@ test.describe( 'Org pain suite: upgrade', () => {
 	}
 
 	test.afterAll( () => {
-		wpCli( `post delete $(wp post list --post_type=perfteam_member,page --s=Upgrade --format=ids) --force` );
+		// Before the restore: these load the plugin, and the restore then puts the three options back regardless.
+		if ( bystanderId ) {
+			wpCli( `post delete ${ bystanderId } --force` );
+		}
+		if ( bystanderTerm ) {
+			wpCli( `term delete perfteam_dept ${ bystanderTerm }` );
+		}
+		fixture( 'restore' );
+
+		// Nothing the spec made is left, and the three options are as they were before it ran.
+		const leftovers = [
+			...postTitles( '--post_type=perfteam_member,page --post_status=any' ),
+			...postTitles( '--post_type=attachment --post_status=inherit' ),
+			...wpCli( 'term list perfteam_dept --field=name' ).split( '\n' ),
+		].filter( ( title ) => title.startsWith( 'Upgrade' ) || title === BYSTANDER_MEMBER || title === BYSTANDER_DEPT );
+		expect( leftovers, 'no Upgrade or bystander post or term remains' ).toEqual( [] );
+		expect( wpCli( 'option get perfteam_e2e_upgrade_saved' ).trim(), 'saved-options record removed' ).toBe( '' );
+		expect( fixture( 'snapshot' ).options, 'options as before the spec' ).toEqual( originalOptions );
 	} );
 } );
