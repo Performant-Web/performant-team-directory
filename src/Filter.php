@@ -82,7 +82,9 @@ final class Filter {
 	private static function base_url(): string {
 		$url = is_singular() ? get_permalink() : false;
 		if ( ! is_string( $url ) || '' === $url ) {
-			$url = home_url( add_query_arg( null, null ) );
+			// Not add_query_arg( null, null ): core indexes an array with null there, deprecated in PHP 8.5.
+			$request = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+			$url     = home_url( $request );
 		}
 		return remove_query_arg( self::PARAM, $url );
 	}
