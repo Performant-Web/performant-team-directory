@@ -1,7 +1,8 @@
 <?php
 /**
  * Test-only: the database of a 0.1.0 site and a snapshot of it, for tests/e2e/org/upgrade.spec.ts.
- * Run with `wp eval-file <this file> seed|snapshot`. Prints JSON.
+ * Run with `wp --skip-plugins=performant-team-directory eval-file <this file> seed|snapshot`, so reading the
+ * site never runs our upgrade. Prints JSON.
  *
  * Uses WordPress functions only (not our classes), so it sees what an older release would have stored.
  *
@@ -13,10 +14,12 @@
 global $wpdb;
 $perfteam_mode = isset( $args[0] ) ? $args[0] : 'snapshot';
 
+// Our plugin is not loaded, so the taxonomy is registered here.
+if ( ! taxonomy_exists( 'perfteam_dept' ) ) {
+	register_taxonomy( 'perfteam_dept', 'perfteam_member', array( 'public' => false ) );
+}
+
 if ( 'seed' === $perfteam_mode ) {
-	if ( ! taxonomy_exists( 'perfteam_dept' ) ) {
-		register_taxonomy( 'perfteam_dept', 'perfteam_member', array( 'public' => false ) );
-	}
 	foreach ( $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type IN ( 'perfteam_member', 'page' ) AND post_title LIKE 'Upgrade%' OR post_type = 'perfteam_member'" ) as $perfteam_id ) {
 		wp_delete_post( (int) $perfteam_id, true );
 	}
@@ -68,7 +71,7 @@ if ( 'seed' === $perfteam_mode ) {
 			)
 		);
 		if ( $perfteam_m[3] ) {
-			set_post_thumbnail( $perfteam_post, $perfteam_image );
+			update_post_meta( $perfteam_post, '_thumbnail_id', $perfteam_image );
 		}
 	}
 	$perfteam_page = wp_insert_post(

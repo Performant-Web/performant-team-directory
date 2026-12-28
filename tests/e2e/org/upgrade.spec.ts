@@ -12,8 +12,9 @@ const STARTING_POINTS = [ '0.1.0' ];
 type Option = { exists: boolean; value: unknown; autoload: boolean };
 type Snapshot = { members: unknown[]; options: Record< string, Option > };
 
+// Without our plugin loaded, so that reading the site never runs the upgrade; a request does.
 function fixture( mode: 'seed' | 'snapshot' ): any {
-	return JSON.parse( testsCli( `wp eval-file ${ FIXTURE } ${ mode }` ) );
+	return JSON.parse( testsCli( `wp --skip-plugins=performant-team-directory eval-file ${ FIXTURE } ${ mode }` ) );
 }
 
 test.describe( 'Org pain suite: upgrade', () => {
@@ -26,14 +27,6 @@ test.describe( 'Org pain suite: upgrade', () => {
 			expect( before.members ).toHaveLength( 4 );
 			expect( before.options.perfteam_db_version.value ).toBe( from );
 			expect( before.options.perfteam_single_pages.exists ).toBe( false );
-
-			const teamText = async () => {
-				await page.goto( teamUrl );
-				return page.locator( '.perfteam' ).first().innerText();
-			};
-			const teamBefore = await teamText();
-			expect( teamBefore ).toContain( 'Upgrade Ana' );
-			expect( teamBefore ).not.toContain( 'Upgrade Draft' );
 
 			// A real update: the next request after the new code is in place.
 			await admin.visitAdminPage( 'index.php' );
@@ -49,7 +42,16 @@ test.describe( 'Org pain suite: upgrade', () => {
 			expect( after.options.perfteam_single_pages.exists, '4: single pages option added' ).toBe( true );
 			expect( after.options.perfteam_single_pages.value, '4: and off' ).toBeFalsy();
 			expect( after.options.perfteam_single_pages.autoload, '4: and autoloaded' ).toBe( true );
-			expect( await teamText(), '5: the team page shows the same members' ).toBe( teamBefore );
+
+			// Not loaded before the upgrade: any front-end request would run it too.
+			await page.goto( teamUrl );
+			const team = await page.locator( '.perfteam' ).first().innerText();
+			const published = ( before.members as { title: string; status: string }[] ).filter( ( m ) => 'publish' === m.status );
+			expect( published ).toHaveLength( 3 );
+			for ( const member of published ) {
+				expect( team, `5: ${ member.title } is on the team page` ).toContain( member.title );
+			}
+			expect( team, '5: a draft stays off it' ).not.toContain( 'Upgrade Draft' );
 
 			await admin.visitAdminPage( 'index.php' );
 			expect( fixture( 'snapshot' ), '6: a second load changes nothing' ).toEqual( after );
