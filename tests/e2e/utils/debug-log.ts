@@ -115,3 +115,37 @@ export function securityProbe( action: 'on' | 'off' ): void {
 			: 'rm -f wp-content/mu-plugins/perfteam-security-probe.php'
 	);
 }
+
+export type MailCall = { subject: string; recipients: number; callers: string[] };
+
+/**
+ * Test-only mail logger (tests/e2e/fixtures/mail-logger.php, QUALITY §3): `on` copies it into the tests
+ * site's mu-plugins with an empty log, `off` removes it and its log.
+ */
+export function mailLogger( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-team-directory/tests/e2e/fixtures/mail-logger.php wp-content/mu-plugins/perfteam-mail.php && rm -f wp-content/perfteam-mail.jsonl'
+			: 'rm -f wp-content/mu-plugins/perfteam-mail.php wp-content/perfteam-mail.jsonl'
+	);
+}
+
+/** The wp_mail() calls the logger has seen so far, then emptied. */
+export function mailCalls(): MailCall[] {
+	const lines = testsCli( 'cat wp-content/perfteam-mail.jsonl 2>/dev/null || true; rm -f wp-content/perfteam-mail.jsonl' );
+	return lines.split( '\n' ).filter( ( line ) => line.trim() ).map( ( line ) => JSON.parse( line ) as MailCall );
+}
+
+/**
+ * The site's language: German with the test-only translation (tests/e2e/fixtures/performant-team-directory-de_DE.l10n.php),
+ * or back to English with the file removed. WordPress accepts a site language only if core has a
+ * translation file for it: the same file stands in.
+ */
+export function siteLanguage( locale: 'de_DE' | 'en_US' ): void {
+	const fixture = 'wp-content/plugins/performant-team-directory/tests/e2e/fixtures/performant-team-directory-de_DE.l10n.php';
+	testsCli(
+		locale === 'de_DE'
+			? `mkdir -p wp-content/languages/plugins && cp ${ fixture } wp-content/languages/plugins/ && cp ${ fixture } wp-content/languages/de_DE.l10n.php && wp option update WPLANG de_DE`
+			: "wp option update WPLANG '' && rm -f wp-content/languages/plugins/performant-team-directory-de_DE.l10n.php wp-content/languages/de_DE.l10n.php"
+	);
+}
