@@ -47,14 +47,14 @@ test.describe( 'Org pain suite: upgrade', () => {
 
 	for ( const from of STARTING_POINTS ) {
 		test( `from ${ from } keeps data and settings`, async ( { admin, page } ) => {
-			const { page: teamUrl } = fixture( 'seed' );
+			// The seed prints the snapshot of what it wrote, taken in the same process: nothing can run an upgrade between the write and this read.
+			const { page: teamUrl, snapshot: before }: { page: string; snapshot: Snapshot } = fixture( 'seed' );
 			expect( quietCli( `post get ${ bystanderId } --field=post_status` ).trim(), 'bystander member survives the seed' ).toBe( 'publish' );
 			expect(
 				quietCli( `eval 'register_taxonomy( "perfteam_dept", "perfteam_member", array( "public" => false ) ); echo term_exists( ${ bystanderTerm }, "perfteam_dept" ) ? "yes" : "no";'` ).trim(),
 				'bystander department survives the seed'
 			).toBe( 'yes' );
 
-			const before: Snapshot = fixture( 'snapshot' );
 			expect( before.members ).toHaveLength( 4 );
 			expect( before.options.perfteam_db_version.value ).toBe( from );
 			expect( before.options.perfteam_single_pages.exists ).toBe( false );
