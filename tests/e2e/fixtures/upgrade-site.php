@@ -8,6 +8,10 @@
  * members and departments on the site are left alone. It records the three options it changes, and restore
  * puts them back exactly (value and autoload, or absent), then removes what the spec made.
  *
+ * seed also prints the snapshot of what it wrote, taken in the same process. The spec uses that as its
+ * "before", so no request can run the upgrade between the write and the read (a WP-Cron spawn from an
+ * earlier spec can load the plugin at any time).
+ *
  * Uses WordPress functions only (not our classes), so it sees what an older release would have stored.
  *
  * @package Performant\TeamDirectory
@@ -48,7 +52,7 @@ function perfteam_e2e_save_options(): void {
 	global $wpdb;
 	$saved = array();
 	foreach ( perfteam_e2e_options() as $name ) {
-		$row           = $wpdb->get_row( $wpdb->prepare( "SELECT option_value, autoload FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+		$row            = $wpdb->get_row( $wpdb->prepare( "SELECT option_value, autoload FROM {$wpdb->options} WHERE option_name = %s", $name ) );
 		$saved[ $name ] = $row ? array( 'value' => $row->option_value, 'autoload' => $row->autoload ) : null;
 	}
 	add_option( 'perfteam_e2e_upgrade_saved', $saved, '', 'no' );
@@ -76,6 +80,53 @@ function perfteam_e2e_restore_options(): void {
 		}
 	}
 	delete_option( 'perfteam_e2e_upgrade_saved' );
+}
+
+/**
+ * The spec's members with their fields (other members on the site are not its business), and the options we keep.
+ *
+ * @return array{members: array, options: array}
+ */
+function perfteam_e2e_snapshot(): array {
+	global $wpdb;
+	$out = array( 'members' => array() );
+	$ids = get_posts(
+		array(
+			'post_type'   => 'perfteam_member',
+			'post_status' => 'any',
+			'numberposts' => -1,
+			'orderby'     => 'title',
+			'order'       => 'ASC',
+		)
+	);
+	foreach ( $ids as $post ) {
+		if ( 0 !== strpos( $post->post_title, 'Upgrade' ) ) {
+			continue;
+		}
+		$meta = array();
+		foreach ( array( 'role', 'email', 'show_email', 'phone', 'show_phone', 'links' ) as $key ) {
+			$meta[ $key ] = get_post_meta( $post->ID, 'perfteam_' . $key, true );
+		}
+		$terms = wp_get_object_terms( $post->ID, 'perfteam_dept', array( 'fields' => 'names' ) );
+		sort( $terms );
+		$out['members'][] = array(
+			'title'     => $post->post_title,
+			'status'    => $post->post_status,
+			'content'   => $post->post_content,
+			'depts'     => $terms,
+			'thumbnail' => (int) get_post_thumbnail_id( $post->ID ) > 0,
+			'meta'      => $meta,
+		);
+	}
+	$alloptions = wp_load_alloptions();
+	foreach ( array( 'perfteam_db_version', 'perfteam_delete_data', 'perfteam_single_pages' ) as $option ) {
+		$out['options'][ $option ] = array(
+			'exists'   => false !== get_option( $option, false ) || null !== $wpdb->get_var( $wpdb->prepare( "SELECT option_id FROM {$wpdb->options} WHERE option_name = %s", $option ) ),
+			'value'    => get_option( $option, null ),
+			'autoload' => array_key_exists( $option, $alloptions ),
+		);
+	}
+	return $out;
 }
 
 if ( 'restore' === $perfteam_mode ) {
@@ -146,46 +197,15 @@ if ( 'seed' === $perfteam_mode ) {
 			'post_content' => '[perfteam_directory]',
 		)
 	);
-	echo wp_json_encode( array( 'page' => get_permalink( $perfteam_page ) ) );
+	// update_option() caches the PHP value (true), but the database stores "1": flush so the snapshot reads what a later process would.
+	wp_cache_flush();
+	echo wp_json_encode(
+		array(
+			'page'     => get_permalink( $perfteam_page ),
+			'snapshot' => perfteam_e2e_snapshot(),
+		)
+	);
 	return;
 }
 
-// Snapshot: the spec's members with their fields (other members on the site are not its business), and the options we keep.
-$perfteam_out = array( 'members' => array() );
-$perfteam_ids = get_posts(
-	array(
-		'post_type'   => 'perfteam_member',
-		'post_status' => 'any',
-		'numberposts' => -1,
-		'orderby'     => 'title',
-		'order'       => 'ASC',
-	)
-);
-foreach ( $perfteam_ids as $perfteam_post ) {
-	if ( 0 !== strpos( $perfteam_post->post_title, 'Upgrade' ) ) {
-		continue;
-	}
-	$perfteam_meta = array();
-	foreach ( array( 'role', 'email', 'show_email', 'phone', 'show_phone', 'links' ) as $perfteam_key ) {
-		$perfteam_meta[ $perfteam_key ] = get_post_meta( $perfteam_post->ID, 'perfteam_' . $perfteam_key, true );
-	}
-	$perfteam_terms = wp_get_object_terms( $perfteam_post->ID, 'perfteam_dept', array( 'fields' => 'names' ) );
-	sort( $perfteam_terms );
-	$perfteam_out['members'][] = array(
-		'title'     => $perfteam_post->post_title,
-		'status'    => $perfteam_post->post_status,
-		'content'   => $perfteam_post->post_content,
-		'depts'     => $perfteam_terms,
-		'thumbnail' => (int) get_post_thumbnail_id( $perfteam_post->ID ) > 0,
-		'meta'      => $perfteam_meta,
-	);
-}
-$perfteam_alloptions = wp_load_alloptions();
-foreach ( array( 'perfteam_db_version', 'perfteam_delete_data', 'perfteam_single_pages' ) as $perfteam_option ) {
-	$perfteam_out['options'][ $perfteam_option ] = array(
-		'exists'   => false !== get_option( $perfteam_option, false ) || null !== $wpdb->get_var( $wpdb->prepare( "SELECT option_id FROM {$wpdb->options} WHERE option_name = %s", $perfteam_option ) ),
-		'value'    => get_option( $perfteam_option, null ),
-		'autoload' => array_key_exists( $perfteam_option, $perfteam_alloptions ),
-	);
-}
-echo wp_json_encode( $perfteam_out );
+echo wp_json_encode( perfteam_e2e_snapshot() );
