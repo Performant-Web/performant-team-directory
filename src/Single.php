@@ -52,6 +52,9 @@ final class Single {
 	/**
 	 * Replace the content with the member's page.
 	 *
+	 * The content has already been through WordPress's own the_content filters (this runs at 20), so the
+	 * long bio is taken from it as it is, never by applying the filter again.
+	 *
 	 * @param string $content The content so far.
 	 * @return string
 	 */
@@ -61,7 +64,11 @@ final class Single {
 			return $content;
 		}
 		$post = get_post();
-		return $post instanceof WP_Post ? Card::page( $post ) : $content;
+		if ( ! $post instanceof WP_Post ) {
+			return $content;
+		}
+		$long_bio = '' !== trim( $post->post_content ) ? Contact::protect_emails( wp_kses_post( $content ) ) : '';
+		return Card::page( $post, $long_bio );
 	}
 
 	/**

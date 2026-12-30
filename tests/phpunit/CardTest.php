@@ -21,13 +21,16 @@ class CardTest extends WP_UnitTestCase {
 		Card::register_image_size();
 	}
 
-	private function member( string $title = 'Ana', array $meta = array() ): \WP_Post {
+	private function member( string $title = 'Ana', array $meta = array(), array $post = array() ): \WP_Post {
 		$id = self::factory()->post->create(
-			array(
-				'post_type'    => 'perfteam_member',
-				'post_status'  => 'publish',
-				'post_title'   => $title,
-				'post_excerpt' => 'Bio text',
+			array_merge(
+				array(
+					'post_type'    => 'perfteam_member',
+					'post_status'  => 'publish',
+					'post_title'   => $title,
+					'post_excerpt' => 'Bio text',
+				),
+				$post
 			)
 		);
 		foreach ( $meta as $key => $value ) {
@@ -154,5 +157,47 @@ class CardTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Bio text', $html );
 		$this->assertDoesNotMatchRegularExpression( '/<h[1-6]/', $html );
 		$this->assertStringNotContainsString( 'example.com', $html );
+	}
+
+	public function test_card_keeps_the_excerpt_never_the_content(): void {
+		$member = $this->member( 'Ana', array(), array( 'post_content' => 'Long content bio' ) );
+		$html   = Card::render( $member, $this->attrs(), 0 );
+		$this->assertStringContainsString( 'Bio text', $html );
+		$this->assertStringNotContainsString( 'Long content bio', $html );
+
+		$block = render_block(
+			array(
+				'blockName'    => 'performant/team-directory',
+				'attrs'        => array(),
+				'innerBlocks'  => array(),
+				'innerHTML'    => '',
+				'innerContent' => array(),
+			)
+		);
+		$short = do_shortcode( '[perfteam_directory]' );
+		foreach ( array( $block, $short ) as $out ) {
+			$this->assertStringContainsString( 'Bio text', $out );
+			$this->assertStringNotContainsString( 'Long content bio', $out );
+		}
+	}
+
+	public function test_card_with_content_and_no_excerpt_has_no_bio(): void {
+		$member = $this->member(
+			'Ana',
+			array(),
+			array(
+				'post_content' => 'Long content bio',
+				'post_excerpt' => '',
+			)
+		);
+		$html   = Card::render( $member, $this->attrs(), 0 );
+		$this->assertStringNotContainsString( 'perfteam__bio', $html );
+		$this->assertStringNotContainsString( 'Long content bio', $html );
+	}
+
+	public function test_page_prints_given_long_bio_in_place_of_excerpt(): void {
+		$html = Card::page( $this->member(), '<p>Long</p>' );
+		$this->assertStringContainsString( '<div class="perfteam__bio perfteam__bio--long"><p>Long</p></div>', $html );
+		$this->assertStringNotContainsString( 'Bio text', $html );
 	}
 }
