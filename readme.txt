@@ -1,4 +1,5 @@
 === Performant Team Directory ===
+Contributors: performantweb
 Tags: team members, staff directory, team page, department, accessible
 Requires at least: 6.8
 Tested up to: 7.2
