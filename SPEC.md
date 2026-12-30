@@ -76,8 +76,8 @@ Figures from the WordPress.org API and plugin pages, read 2026-12-25. Nothing he
 | Default or random order | **v0.2** random order, as a block choice | F9 |
 | A shortcode | **v0.2** one shortcode that prints the block's output | F10 |
 | A details page for each person | **v0.2** a page for each member, off until the owner turns it on | F11 |
-| An Elementor widget (TLP Team) | not in v0.2; the shortcode of F10 is the way in. Decision for Mike (see the pull request of the v0.2 spec) | F10 |
-| JSON or XML import (TLP Team) | not in v0.2; WordPress's own importer and exporter carry the posts. Decision for Mike | §7 |
+| An Elementor widget (TLP Team) | not doing (Mike decided no on #52); the shortcode of F10 is the way in | F10 |
+| JSON or XML import (TLP Team) | not doing (Mike decided no on #52); WordPress's own importer and exporter carry the posts | §7 |
 
 ## 5. Search keywords
 
@@ -132,14 +132,23 @@ All of it free: the free tier does the basic job completely (STANDARDS.md §2). 
 | A shortcode for classic editors, widgets and page builders that run shortcodes | **v0.2** (F10) |
 | A page for each member, opt-in, with the same fields the block shows | **v0.2** (F11) |
 
-**Still not doing in v0.2:** a slider, `Person` markup, a contact form, a visitor search, colour and font settings (as above); an Elementor widget and file import, which wait on a decision (see the v0.2 pull request).
+**Still not doing in v0.2:** a slider, `Person` markup, a contact form, a visitor search, colour and font settings (as above); an Elementor widget and file import (Mike decided no on #52).
+
+**v0.3 scope** (written in the #105 spec change; the v0.1 scope above is unchanged):
+
+| Capability | In v0.3 |
+| --- | --- |
+| A longer bio on a member's own page: the member's post content, shown only there | **v0.3** (F1, F11) |
+
+**Still not doing in v0.3:** the same list as v0.2 above.
 
 ## 8. User flows and acceptance criteria
 
 Capability for admin screens: `edit_others_posts` to edit members (the post type's own capabilities); the setting of F7 needs `manage_options` (filter `perfteam_capability` for the setting only). v0.1 is done when every box is ticked.
 
-1. **F1: Add and edit a member.** Team Members → Add New. The title is the name; the featured image is the photo; the excerpt is the short bio (300 characters at most). A box "Details" holds: Role (100 characters), Email, "Show the email on the page" (off), Phone (30 characters), "Show the phone on the page" (off), and up to six links, each with a label (40 characters) and a web address. Draft removes the person from the page; the post is kept.
+1. **F1: Add and edit a member.** Team Members → Add New. The title is the name; the featured image is the photo; the excerpt is the short bio (300 characters at most). A box "Details" holds: Role (100 characters), Email, "Show the email on the page" (off), Phone (30 characters), "Show the phone on the page" (off), and up to six links, each with a label (40 characters) and a web address. Draft removes the person from the page; the post is kept. From v0.3 the post's content, if filled in, is the member's long bio: the card never shows it; F11 prints it on the member's own page.
    - [ ] Given a new member with a title and a role, when published, then the member appears in the block of F3.
+   - [ ] (v0.3) Given a member with a long bio in the post's content, when the block is viewed, then the card shows the excerpt and not the content.
    - [ ] Given a member switched to Draft, when a logged-out visitor loads the page and `GET /wp-json/wp/v2/perfteam_member`, then they appear in neither.
    - [ ] Given a role of 101 characters, when saved, then it is cut to 100. Given a phone of `<b>555</b>`, then the tags are removed.
    - [ ] Given a link `javascript:alert(1)`, when saved, then it is dropped. Given a link with a label and no address, then it is dropped. Given seven links, then the first six are kept.
@@ -216,11 +225,14 @@ New features continue the numbering. v0.2 is done when every box below is ticked
    - [ ] Given a draft, pending, private or protected member, then the shortcode does not show them (§6.6); given an email switched off, then no part of it shows (§6.2); given one switched on, then the plain address is absent (§6.1).
    - [ ] Given the shortcode in a text widget or a classic post on a classic theme, then it renders.
 
-11. **F11 (v0.2): A page for each member.** Team Members → Settings gains one checkbox: "Give each member a page of their own" (off). Off: nothing changes from v0.1 (no page, no archive, no sitemap entry). On: each published member has a page at `/team/<post name>/` (the base `team` is the filter `perfteam_single_base`), shown in the theme's own single template. The page prints the name as the theme's title, then, from `Single`, the photo, role, bio, departments (as plain text, not links), and contact list built by `Contact` exactly as in F5, using the card's markup so the two cannot differ. The block and shortcode gain `linkToPage` (default off; shortcode `link_to_page`): when on, and the setting is on, the name becomes a link to the member's page; when the setting is off the name stays plain text. There is no archive, the page is not added to the WordPress sitemap and the plugin prints no `Person` data (§6.4). Saving the setting asks WordPress to rebuild its rewrite rules once (not on every request). Permission: the setting needs `manage_options` (F7's rule). Empty state: with no published members there are no pages. Error states: a draft, pending, private or password-protected member's address returns the theme's 404 for a visitor; a user who may edit that member and uses WordPress's own preview still sees it.
+11. **F11 (v0.2): A page for each member.** Team Members → Settings gains one checkbox: "Give each member a page of their own" (off). Off: nothing changes from v0.1 (no page, no archive, no sitemap entry). On: each published member has a page at `/team/<post name>/` (the base `team` is the filter `perfteam_single_base`), shown in the theme's own single template. The page prints the name as the theme's title, then, from `Single`, the photo, role, bio, departments (as plain text, not links), and contact list built by `Contact` exactly as in F5, using the card's markup so the two cannot differ. From v0.3 the bio is the long bio (the post's content) when there is one, else the excerpt as on the card; it is escaped with `wp_kses_post` and goes through the `the_content` filters, and only this page prints it. The block and shortcode gain `linkToPage` (default off; shortcode `link_to_page`): when on, and the setting is on, the name becomes a link to the member's page; when the setting is off the name stays plain text. There is no archive, the page is not added to the WordPress sitemap and the plugin prints no `Person` data (§6.4). Saving the setting asks WordPress to rebuild its rewrite rules once (not on every request). Permission: the setting needs `manage_options` (F7's rule). Empty state: with no published members there are no pages. Error states: a draft, pending, private or password-protected member's address returns the theme's 404 for a visitor; a user who may edit that member and uses WordPress's own preview still sees it.
    - [ ] Given the setting off, when `/team/ana-silva/` is requested, then the response is the theme's 404 and the block's names are not links.
    - [ ] Given the setting on and a published member, when the page is requested, then the response is 200, and the HTML holds the member's name, photo, role and bio, and one `<h1>` (the theme's).
    - [ ] Given the setting on and a member switched to Draft, when a logged-out visitor requests the address, then the response is 404 and no field of the member is in the HTML. The same for Pending, Private and password-protected.
-   - [ ] Given the setting on, when the REST API is read as a visitor, then it shows what it showed in v0.1 and nothing more.
+   - [ ] Given the setting on, when the REST API is read as a visitor, then it shows what it showed in v0.1 and, from v0.3, the content of published members as WordPress's own route shows it, and nothing more.
+   - [ ] (v0.3) Given a long bio in a published member's content and the setting on, then the page prints it through `wp_kses_post`: a `<script>` in it is not in the HTML, and the block's card shows the excerpt only.
+   - [ ] (v0.3) Given a long bio in a draft, pending, private or protected member's content, then the page is 404 as above and the content is not in the REST API as a visitor sees it.
+   - [ ] (v0.3) Given no content, then the page shows the excerpt as the bio, as in v0.2.
    - [ ] Given an email stored and "Show" off, then no part of it is on the member's page; given it on, then `ana@example.com` is not in the HTML and the link text, once decoded, reads it (§6.1, §6.2).
    - [ ] Given a link `javascript:alert(1)` that somehow was stored, then it is not printed (§6.7).
    - [ ] Given the setting on, when the sitemap at `/wp-sitemap.xml` is read, then no member address is in it.
@@ -236,12 +248,12 @@ New features continue the numbering. v0.2 is done when every box below is ticked
 - **Components** (13, one job each; CORE excluded): `PostType` (the post type and taxonomy), `Fields` (register, sanitise and read the member's details), `Admin\DetailsBox` (the meta box), `Admin\Columns` (photo, role and department columns in the list), `Admin\Settings` (F7's checkbox), `Query` (the member query: department, order, cap), `Contact` (email, phone and link building and protection), `Filter` (the department links), `Render\Card` (one member's markup), `Render\Block` (the block's render callback and attribute checks), `assets/editor.js` (the block's editor part, a server-render preview and the inspector controls), `assets/style.css` (front-end styles), `Lifecycle` (activation, upgrade, uninstall).
 - **CORE:** C1, C2, C12, C13 (privacy text). The rest of CORE is not needed. How CORE reaches this repo is settled when the repo is created.
 - **No front-end script.** One stylesheet (from `assets/block.json`) loads only on pages where the block or the shortcode prints, and on a member's own page (v0.2). Classic themes drop it from every page first (`Render\Block::dequeue_style`), and the render adds it back where it is needed.
-- **Post type** `perfteam_member`: `public` false, `show_ui` true, `show_in_rest` true, `publicly_queryable` false (no single page, no archive, no sitemap entry), supports title, editor off, excerpt, thumbnail, page-attributes. Taxonomy `perfteam_dept`: non-hierarchical, `show_in_rest` true, `public` false.
+- **Post type** `perfteam_member`: `public` false, `show_ui` true, `show_in_rest` true, `publicly_queryable` false (no single page, no archive, no sitemap entry), supports title, excerpt, thumbnail, page-attributes, and editor from v0.3 (the post content is the long bio, printed only by `Single` on a member's own page, F11; editor is off in v0.1 and v0.2). Taxonomy `perfteam_dept`: non-hierarchical, `show_in_rest` true, `public` false.
 - **Data.**
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
-| Members | posts of type `perfteam_member`; excerpt = short bio; thumbnail = photo; `menu_order` = order | none | only when F7's box is ticked |
+| Members | posts of type `perfteam_member`; excerpt = short bio; thumbnail = photo; `menu_order` = order; post content = long bio (v0.3) | none | only when F7's box is ticked |
 | Departments | terms of `perfteam_dept` | none | only when ticked |
 | Details | post meta `perfteam_role`, `perfteam_email`, `perfteam_show_email`, `perfteam_phone`, `perfteam_show_phone`, `perfteam_links` (a list of up to six label and address pairs); none registered for REST | empty | only when ticked |
 | Delete data on uninstall | option `perfteam_delete_data` (autoload off) | off | yes, always |
@@ -250,7 +262,7 @@ New features continue the numbering. v0.2 is done when every box below is ticked
 
 No custom tables, no scheduled events, no uploads folder. One transient, kept one minute, holds the Details box's errors after a failed save; uninstall clears every `perfteam_` transient.
 
-- **REST:** none of our own. WordPress's own routes for the post type and taxonomy exist, and show published members' title, excerpt and featured image id only.
+- **REST:** none of our own. WordPress's own routes for the post type and taxonomy exist, and show published members' title, excerpt and featured image id only. From v0.3 they also show the content (the long bio) of published members, as WordPress's own route shows it for any published post with the editor on; nothing else is added.
 - **Hooks for developers** (public API, STANDARDS N7). Filters: `perfteam_capability` (the setting's capability), `perfteam_max_members( int $max )`, `perfteam_query_args( array $args, array $attributes )`, `perfteam_member_fields( array $fields, int $post_id )` (receives only what the page may show: the email is already off unless switched on). Action: `perfteam_before_member( int $post_id )` and `perfteam_after_member( int $post_id )`. Nothing else is promised in v0.1.
 - **Admin UI.** The post type's own menu "Team Members" (a post type's menu is its home; the Settings submenu is under it). No dashboard widget, no admin-bar item, no notice outside our own screens (design-guidance 6). Empty list: the WordPress "No members found" with an "Add New" link. The Details box shows the error beside the field.
 - **Component → flows map.**
@@ -347,6 +359,15 @@ No custom tables, no scheduled events, no uploads folder. One transient, kept on
 | F11, upgrade | PHPUnit on `Lifecycle` from a v0.1 database | the version is bumped; the setting is off; nothing is flushed until it is turned on |
 | §10 (v0.2) | PHPUnit query count; Playwright | the v0.2 budgets |
 
+**v0.3 tests** (the long bio, #105)
+
+| Flow | Test (type, file) | Passes when |
+| --- | --- | --- |
+| F11 (long bio), §6.6 | PHPUnit on `PostType` (editor support on) and `Single`; REST as logged-out | each v0.3 F11 line; a draft's content is not returned or shown |
+| F11 (long bio), §13 escaping | PHPUnit on `Single` | `wp_kses_post` applies: a `<script>` in the content is not printed |
+| F1 | PHPUnit on `Render\Card` | the card shows the excerpt, never the content |
+| §10 (v0.3) | PHPUnit query count | the block and shortcode add no query; a member's page adds no more than the v0.2 budget |
+
 v0.2 edge cases: `random` with one member; a department filter with `random`; the shortcode in a post excerpt or a feed (it must not leak anything the page would not); two members with the same name and so a suffixed post name; a post name that is a number; a member in the trash; a member with no photo; the setting switched on, off, on; a theme with no single template of its own; a block theme and a classic theme.
 
 Edge cases to test: no members; one member; 100 and 101 members; a very long name (200 characters); a name with HTML; a department named `0`; two departments with the same name; a member in two departments (listed once in "All"); a member whose photo was deleted from the Media Library; right-to-left text; a block theme and a classic theme; multisite with network activation; a logged-in editor who can see private posts (the page still lists published only); a page-cache plugin; JavaScript off.
@@ -366,6 +387,8 @@ Edge cases to test: no members; one member; 100 and 101 members; a very long nam
 
 **v0.2:** the upgrade step sets `perfteam_db_version` to the v0.2 value and adds `perfteam_single_pages` as off; it is idempotent, flushes nothing, and is tested from a v0.1 database. Deactivate: the rewrite rule goes with the plugin and nothing is deleted. Uninstall: as F7; `perfteam_single_pages` is one more option that always goes.
 
+**v0.3:** no upgrade step and no new option. Turning on the editor support is a change to the post type's registration; no stored data moves, and the long bio is the post content that already exists.
+
 ## 15. Open questions
 
 1. Does the block's stylesheet need a variable for the card gap and the photo's corner radius to fit block themes, or do the block editor's own spacing and border supports cover it? The developer decides in the first style issue after trying two default block themes.
@@ -374,7 +397,8 @@ Edge cases to test: no members; one member; 100 and 101 members; a very long nam
 3. Does the post type's REST output (title, excerpt, featured image id of published members) need to be hidden for sites that think of it as private? v0.1 follows §6.6 (published only). The developer checks that `show_in_rest` on the post type is still needed by the block editor on WordPress 6.8; if the editor works without it for our screens, it is turned off.
 
 4. (v0.2) Should a member's page ask search engines not to index it? The default recommended here: leave it to the owner's SEO plugin, as for any page. The developer does not add a `noindex` unless Mike says so.
-5. (v0.2) Is the bio of 300 characters enough for a page of its own? v0.2 uses only the stored fields; a longer bio is a Decision for Mike (new stored content).
+5. (v0.2) Is the bio of 300 characters enough for a page of its own? **Decided (#105, Mike accepted the recommendation on #52):** yes for the card, no for the member's page. v0.3 adds the post content as the long bio, shown only on a member's own page (F11); the card keeps the excerpt of 300 characters or fewer.
+6. (v0.3) A link or an email typed into the long bio is kept by `wp_kses_post` and printed on the member's own page. §6.1 and §6.2 name the email and link fields, not the bio text. Should the bio strip them? Decision for Mike before the v0.3 build is filed.
 
 ## 16. Sources
 
