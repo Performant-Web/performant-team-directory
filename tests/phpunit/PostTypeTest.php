@@ -68,6 +68,11 @@ class PostTypeTest extends WP_UnitTestCase {
 		$this->assertFalse( get_post_type_object( 'perfteam_member' )->show_in_admin_bar );
 	}
 
+	public function test_member_screen_keeps_the_block_editor() {
+		// SPEC §15 Q3: core uses the block editor only for a show_in_rest post type, and the long bio is the post content.
+		$this->assertTrue( use_block_editor_for_post_type( 'perfteam_member' ) );
+	}
+
 	public function test_taxonomy_args() {
 		$tax = get_taxonomy( 'perfteam_dept' );
 		$this->assertNotFalse( $tax );
