@@ -79,9 +79,10 @@ final class Card {
 	/**
 	 * The member's own page body: photo, role, bio, departments, contact. No name; the theme prints the title.
 	 *
-	 * @param WP_Post $member The member.
+	 * @param WP_Post $member   The member.
+	 * @param string  $long_bio The long bio, already filtered, escaped and with emails encoded (Single::content()); '' for the excerpt.
 	 */
-	public static function page( WP_Post $member ): string {
+	public static function page( WP_Post $member, string $long_bio = '' ): string {
 		$id     = (int) $member->ID;
 		$fields = self::fields( $id );
 
@@ -98,10 +99,7 @@ final class Card {
 		if ( '' !== $role ) {
 			$html .= '<p class="perfteam__role">' . esc_html( $role ) . '</p>';
 		}
-		$bio = Fields::cut_bio( trim( (string) $member->post_excerpt ) );
-		if ( '' !== $bio ) {
-			$html .= '<p class="perfteam__bio">' . esc_html( $bio ) . '</p>';
-		}
+		$html .= self::page_bio( $member, $long_bio );
 		$terms = get_the_terms( $id, 'perfteam_dept' );
 		$names = is_array( $terms ) ? wp_list_pluck( $terms, 'name' ) : array();
 		if ( $names ) {
@@ -110,6 +108,20 @@ final class Card {
 		$html .= self::contact( $fields, true, get_the_title( $member ) );
 
 		return $html . $after . '</div>';
+	}
+
+	/**
+	 * The page's bio: the long bio when there is one, else the excerpt as on the card, else ''.
+	 *
+	 * @param WP_Post $member   The member.
+	 * @param string  $long_bio Safe HTML of the long bio, or ''.
+	 */
+	private static function page_bio( WP_Post $member, string $long_bio ): string {
+		if ( '' !== trim( $long_bio ) ) {
+			return '<div class="perfteam__bio perfteam__bio--long">' . $long_bio . '</div>';
+		}
+		$bio = Fields::cut_bio( trim( (string) $member->post_excerpt ) );
+		return '' === $bio ? '' : '<p class="perfteam__bio">' . esc_html( $bio ) . '</p>';
 	}
 
 	/**

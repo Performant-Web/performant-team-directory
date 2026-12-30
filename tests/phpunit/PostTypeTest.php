@@ -57,10 +57,9 @@ class PostTypeTest extends WP_UnitTestCase {
 		$this->assertFalse( $type->rewrite );
 		$this->assertTrue( $type->exclude_from_search );
 		$this->assertFalse( is_post_type_viewable( 'perfteam_member' ) );
-		foreach ( array( 'title', 'excerpt', 'thumbnail', 'page-attributes' ) as $feature ) {
+		foreach ( array( 'title', 'editor', 'excerpt', 'thumbnail', 'page-attributes' ) as $feature ) {
 			$this->assertTrue( post_type_supports( 'perfteam_member', $feature ) );
 		}
-		$this->assertFalse( post_type_supports( 'perfteam_member', 'editor' ) );
 		$this->assertSame( 'No members found', $type->labels->not_found );
 	}
 
@@ -115,7 +114,7 @@ class PostTypeTest extends WP_UnitTestCase {
 		update_post_meta( $id, 'perfteam_email', 'ada@example.com' );
 
 		$items = $this->visitor_items();
-		$this->assertEqualsCanonicalizing( array( 'id', 'title', 'excerpt', 'featured_media', 'menu_order', 'perfteam_dept' ), array_keys( $items[0] ) );
+		$this->assertEqualsCanonicalizing( array( 'id', 'title', 'excerpt', 'content', 'featured_media', 'menu_order', 'perfteam_dept' ), array_keys( $items[0] ) );
 		$this->assertStringNotContainsString( 'ada@example.com', wp_json_encode( $items ) );
 	}
 
@@ -169,7 +168,7 @@ class PostTypeTest extends WP_UnitTestCase {
 		$result = $this->visitor_single( $id );
 
 		$this->assertSame( 200, $result['status'] );
-		$this->assertEqualsCanonicalizing( array( 'id', 'title', 'excerpt', 'featured_media', 'menu_order', 'perfteam_dept' ), array_keys( $result['data'] ) );
+		$this->assertEqualsCanonicalizing( array( 'id', 'title', 'excerpt', 'content', 'featured_media', 'menu_order', 'perfteam_dept' ), array_keys( $result['data'] ) );
 	}
 
 	public function test_single_protected_member_is_given_to_a_user_who_can_edit_posts() {
@@ -194,5 +193,38 @@ class PostTypeTest extends WP_UnitTestCase {
 		$this->assertSame( array(), wp_get_object_terms( $none, 'perfteam_dept' ) );
 		$this->assertCount( 2, wp_get_object_terms( $two, 'perfteam_dept' ) );
 		$this->assertCount( 2, wp_list_pluck( $this->visitor_items(), 'id' ) );
+	}
+
+	public function test_visitor_gets_rendered_long_bio_with_emails_encoded() {
+		$id     = $this->member( array( 'post_content' => '<p>Long bio, write to ana@example.com</p>' ) );
+		$result = $this->visitor_single( $id );
+		$this->assertSame( 200, $result['status'] );
+		$this->assertSame( array( 'rendered', 'protected' ), array_keys( $result['data']['content'] ) );
+		$this->assertStringContainsString( 'Long bio', $result['data']['content']['rendered'] );
+		$this->assertStringNotContainsString( 'ana@example.com', wp_json_encode( $result['data'] ) );
+		$this->assertStringContainsString( 'ana@example.com', html_entity_decode( $result['data']['content']['rendered'] ) );
+	}
+
+	public function test_draft_long_bio_is_not_given_to_a_visitor() {
+		$this->member( array( 'post_content' => 'Public bio' ) );
+		$draft  = $this->member(
+			array(
+				'post_status'  => 'draft',
+				'post_content' => 'Draft secret bio',
+			)
+		);
+		$result = $this->visitor_single( $draft );
+		$this->assertContains( $result['status'], array( 401, 403, 404 ) );
+		$this->assertStringNotContainsString( 'Draft secret bio', wp_json_encode( $result['data'] ) );
+		$this->assertStringNotContainsString( 'Draft secret bio', wp_json_encode( $this->visitor_items() ) );
+	}
+
+	public function test_editor_gets_wordpress_own_content() {
+		$id = $this->member( array( 'post_content' => 'Bio' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$request = new WP_REST_Request( 'GET', '/wp/v2/perfteam_member/' . $id );
+		$request->set_param( 'context', 'edit' );
+		$data = rest_get_server()->response_to_data( rest_do_request( $request ), false );
+		$this->assertSame( 'Bio', $data['content']['raw'] );
 	}
 }

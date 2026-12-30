@@ -24,9 +24,13 @@ Add the "Team Directory" block to any page. Settings: layout (grid or list), mem
 
 Team Members → Settings has a checkbox, "Give each member a page of their own". It is off by default. When it is on, each published member has a page at `/team/<name>/`, showing their photo, role, departments, bio and the contact details you chose to show. The Team Directory block and the shortcode have a "Link names to member pages" option (`link_to_page` in the shortcode); names are plain text while the setting is off. The pages are left out of the sitemap and print no `Person` data. Draft, pending, private and password-protected members get a "not found" page for visitors. Switching the setting off hides the pages again and keeps your members.
 
+Each member also has the editor, for a longer bio. When there is one, the member's page shows it in place of the short bio; the cards in the block and the shortcode always show the short bio (the Excerpt box), never the longer one. With no longer bio, the page shows the short bio as before.
+
 = Privacy =
 
 A team page shows personal details. Get each person's agreement before you publish their details. To take a person off the page but keep their details, set them to Draft. To remove their data, delete their member post; the photo stays in the Media Library, so delete it there too.
+
+Email addresses typed into a member's longer bio are encoded in the page, as the contact email is, so address-harvesting bots can't read them from the HTML. The longer bio of a published member is also given by the site's REST API, with its email addresses encoded the same way.
 
 == Frequently Asked Questions ==
 
@@ -41,6 +45,9 @@ If you tick "When the plugin is deleted, also delete the team members, departmen
 Yes. Put `[perfteam_directory]` in a classic editor, a Text widget or a page builder that runs shortcodes. It prints exactly what the block prints. Attributes: `layout` (grid or list), `columns` (1 to 5), `department` (a department's slug), `order_by` (manual, name or random), `show_bio`, `show_contact`, `show_filter` (yes or no), `heading_level` (2 to 4) and `link_to_page` (yes or no; it links names only when member pages are on). Example: `[perfteam_directory layout="list" show_bio="no" order_by="name"]`.
 
 == Changelog ==
+
+= 0.3.0 =
+* New: a longer bio for each member, written in the editor. It shows on the member's own page in place of the short bio; the cards in the block and the shortcode keep the short bio. Email addresses in it are encoded, as the contact email is.
 
 = 0.2.0 =
 * New: a page for each member, at `/team/<name>/`. Off by default; turn it on under Team Members → Settings. It shows the photo, role, departments, bio and the contact details you chose to show. Drafts, pending, private and password-protected members get a "not found" page, and member pages are not added to your sitemap.

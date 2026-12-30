@@ -22,7 +22,7 @@ final class PostType {
 	/**
 	 * The only fields a visitor gets from the REST API.
 	 */
-	private const PUBLIC_FIELDS = array( 'id', 'title', 'excerpt', 'featured_media', 'menu_order', self::TAXONOMY );
+	private const PUBLIC_FIELDS = array( 'id', 'title', 'excerpt', 'content', 'featured_media', 'menu_order', self::TAXONOMY );
 
 	/**
 	 * Hook in.
@@ -73,7 +73,7 @@ final class PostType {
 				) : false,
 				'capability_type'     => 'post',
 				'menu_icon'           => 'dashicons-groups',
-				'supports'            => array( 'title', 'excerpt', 'thumbnail', 'page-attributes' ),
+				'supports'            => array( 'title', 'editor', 'excerpt', 'thumbnail', 'page-attributes' ),
 			)
 		);
 
@@ -144,12 +144,29 @@ final class PostType {
 		if ( current_user_can( 'edit_posts' ) ) {
 			return $response;
 		}
-		$response->set_data( array_intersect_key( (array) $response->get_data(), array_flip( self::PUBLIC_FIELDS ) ) );
+		$data = array_intersect_key( (array) $response->get_data(), array_flip( self::PUBLIC_FIELDS ) );
+		if ( isset( $data['content'] ) && is_array( $data['content'] ) ) {
+			$data['content'] = self::public_content( $data['content'] );
+		}
+		$response->set_data( $data );
 		foreach ( array_keys( $response->get_links() ) as $rel ) {
 			if ( ! in_array( $rel, array( 'self', 'collection' ), true ) ) {
 				$response->remove_link( $rel );
 			}
 		}
 		return $response;
+	}
+
+	/**
+	 * The long bio as a visitor gets it: the rendered HTML with every email address encoded (SPEC §6.1), nothing raw.
+	 *
+	 * @param array<string, mixed> $content The response's content field.
+	 * @return array{rendered: string, protected: bool}
+	 */
+	private static function public_content( array $content ): array {
+		return array(
+			'rendered'  => Contact::protect_emails( (string) ( $content['rendered'] ?? '' ) ),
+			'protected' => ! empty( $content['protected'] ),
+		);
 	}
 }

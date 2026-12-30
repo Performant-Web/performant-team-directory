@@ -52,6 +52,7 @@ class SingleTest extends WP_UnitTestCase {
 					'post_title'   => 'Ana Silva',
 					'post_name'    => 'ana-silva',
 					'post_excerpt' => 'Ana writes the bio.',
+					'post_content' => '',
 				),
 				$over
 			)
@@ -74,7 +75,8 @@ class SingleTest extends WP_UnitTestCase {
 		}
 		global $wp_query;
 		$wp_query->the_post();
-		$html = apply_filters( 'the_content', '' );
+		// As the_content() does: the post's own content through the filters.
+		$html = apply_filters( 'the_content', get_the_content() );
 		return (string) $html;
 	}
 
@@ -244,5 +246,82 @@ class SingleTest extends WP_UnitTestCase {
 		$post_queries   = $measure( '/plain-post/' );
 		fwrite( STDERR, "\nQueries: member page $member_queries, ordinary post $post_queries\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		$this->assertLessThanOrEqual( 3, $member_queries - $post_queries );
+	}
+
+	public function test_long_bio_replaces_excerpt_and_is_escaped(): void {
+		$this->enable();
+		$this->member( array( 'post_content' => '<p>Long bio</p><script>alert(1)</script>' ) );
+		$html = $this->body( '/team/ana-silva/' );
+		$this->assertMatchesRegularExpression( '#<div class="perfteam__bio perfteam__bio--long">.*Long bio.*</div>#s', $html );
+		$this->assertStringNotContainsString( '<script', $html );
+		$this->assertStringNotContainsString( 'Ana writes the bio.', $html );
+	}
+
+	public function test_no_content_prints_the_excerpt_as_before(): void {
+		$this->enable();
+		$id   = $this->member();
+		$html = $this->body( '/team/ana-silva/' );
+		$this->assertStringContainsString( '<p class="perfteam__bio">Ana writes the bio.</p>', $html );
+		$this->assertStringNotContainsString( 'perfteam__bio--long', $html );
+		$this->assertSame( Card::page( get_post( $id ) ), $html );
+	}
+
+	public function test_no_content_and_no_excerpt_prints_no_bio(): void {
+		$this->enable();
+		$this->member( array( 'post_excerpt' => '' ) );
+		$this->assertStringNotContainsString( 'perfteam__bio', $this->body( '/team/ana-silva/' ) );
+	}
+
+	public function test_emails_in_long_bio_are_encoded_and_links_kept(): void {
+		$this->enable();
+		$content = '<p>Write to ana@example.com or <a href="mailto:ana@example.com">mail</a>. See <a href="https://example.org">site</a>.</p>';
+		$this->member( array( 'post_content' => $content ) );
+		$html = $this->body( '/team/ana-silva/' );
+		$this->assertStringNotContainsString( 'ana@example.com', $html );
+		$this->assertStringContainsString( 'href="https://example.org"', $html );
+		$decoded = html_entity_decode( $html );
+		$this->assertStringContainsString( 'Write to ana@example.com', $decoded );
+		$this->assertStringContainsString( 'href="mailto:ana@example.com"', $decoded );
+	}
+
+	/**
+	 * A hidden member's long bio never reaches a visitor.
+	 *
+	 * @dataProvider hidden_states
+	 * @param array<string,mixed> $over Post fields that hide the member.
+	 */
+	public function test_hidden_member_long_bio_is_not_shown( array $over ): void {
+		$this->enable();
+		$id = $this->member( array_merge( array( 'post_content' => '<p>Secret long bio</p>' ), $over ) );
+		wp_set_current_user( 0 );
+		$this->go_to( '/?p=' . $id . '&post_type=' . PostType::POST_TYPE );
+		do_action( 'template_redirect' );
+		$this->assertTrue( is_404() );
+		$this->assertStringNotContainsString( 'Secret long bio', $this->body( '/?p=' . $id . '&post_type=' . PostType::POST_TYPE ) );
+	}
+
+	/**
+	 * A long bio adds no query: the content comes with the post.
+	 */
+	public function test_member_page_with_long_bio_adds_at_most_three_queries(): void {
+		$this->enable();
+		$this->member( array( 'post_content' => '<p>Long bio</p>' ), array( 'perfteam_role' => 'Editor' ) );
+		self::factory()->post->create(
+			array(
+				'post_name'    => 'plain-post',
+				'post_content' => '<p>Body</p>',
+			)
+		);
+		$measure = function ( string $url ): int {
+			global $wpdb;
+			wp_cache_flush();
+			$this->go_to( '/' );
+			$before = $wpdb->num_queries;
+			$this->body( $url );
+			return $wpdb->num_queries - $before;
+		};
+		$this->body( '/team/ana-silva/' );
+		$this->body( '/plain-post/' );
+		$this->assertLessThanOrEqual( 3, $measure( '/team/ana-silva/' ) - $measure( '/plain-post/' ) );
 	}
 }

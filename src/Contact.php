@@ -15,6 +15,28 @@ final class Contact {
 	private const PROTOCOLS = array( 'http', 'https' );
 
 	/**
+	 * An email address typed into text, such as the long bio.
+	 */
+	private const EMAIL_PATTERN = '/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/';
+
+	/**
+	 * Encode every email address in a piece of HTML, in text and in `mailto:` addresses (SPEC §6.1, P5).
+	 *
+	 * The `@` is always encoded by antispambot(), so no address is left plain in the page source.
+	 *
+	 * @param string $html HTML that may hold email addresses.
+	 */
+	public static function protect_emails( string $html ): string {
+		return (string) preg_replace_callback(
+			self::EMAIL_PATTERN,
+			static function ( array $found ): string {
+				return antispambot( $found[0] );
+			},
+			$html
+		);
+	}
+
+	/**
 	 * The items to print, in the order email, phone, links.
 	 *
 	 * @param array<string,mixed> $fields       Output of Fields::get().
