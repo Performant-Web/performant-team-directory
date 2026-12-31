@@ -13,8 +13,19 @@ export async function openMember( page: Page, id?: number ): Promise< void > {
 	await openDetails( page );
 }
 
-/** Expand the Meta Boxes panel, so the Details box is visible. */
+/** Wait until the editor's data store has the post. */
+async function editorReady( page: Page ): Promise< void > {
+	await page.waitForFunction( () => ( window as any ).wp?.data?.select( 'core/editor' )?.getCurrentPostId?.() !== undefined );
+}
+
+/**
+ * Expand the Meta Boxes panel, so the Details box is visible.
+ * A new user sees the "Welcome to the editor" modal, which makes the rest of the page inert
+ * (nothing is found by role): turn the guide off through the editor's preferences first.
+ */
 export async function openDetails( page: Page ): Promise< void > {
+	await editorReady( page );
+	await page.evaluate( () => ( window as any ).wp.data.dispatch( 'core/preferences' ).set( 'core/edit-post', 'welcomeGuide', false ) );
 	const toggle = page.getByRole( 'button', { name: 'Meta Boxes', exact: true } );
 	await toggle.waitFor();
 	if ( ( await toggle.getAttribute( 'aria-expanded' ) ) === 'false' ) {
@@ -26,7 +37,7 @@ export async function openDetails( page: Page ): Promise< void > {
 
 /** The title is in the editor's iframe; set it through the editor's own store. */
 export async function setTitle( page: Page, title: string ): Promise< void > {
-	await page.waitForFunction( () => ( window as any ).wp?.data?.select( 'core/editor' )?.getCurrentPostId?.() !== undefined );
+	await editorReady( page );
 	await page.evaluate( ( value ) => ( window as any ).wp.data.dispatch( 'core/editor' ).editPost( { title: value } ), title );
 }
 
