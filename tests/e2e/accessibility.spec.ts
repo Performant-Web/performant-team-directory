@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { openMember, updateMember } from './utils/member-screen';
 import { testsCli } from './utils/debug-log';
 
 // Accessibility of the visitor's page (SPEC §8 F6, §12 "P1, F6", edge case "right-to-left text", §15 Q1):
@@ -112,11 +113,10 @@ test.describe( 'Accessibility, seen by a visitor', () => {
 		// A link gives the card its hidden ", Ana Silva"; the Details box is a classic form, out of reach of REST.
 		const admin = await browser.newContext( { baseURL: process.env.WP_BASE_URL || 'http://localhost:8889', storageState: process.env.STORAGE_STATE_PATH } );
 		const screen = await admin.newPage();
-		await screen.goto( `/wp-admin/post.php?post=${ memberIds[ 0 ] }&action=edit` );
+		await openMember( screen, memberIds[ 0 ] );
 		await screen.getByLabel( 'Link 1 label' ).fill( LINK_LABEL );
 		await screen.getByLabel( 'Link 1 web address' ).fill( 'https://example.com/ana' );
-		await screen.locator( '#publish' ).click();
-		await expect( screen.locator( '#message.updated' ) ).toBeVisible();
+		await updateMember( screen );
 		await admin.close();
 
 		const page = await requestUtils.createPage( {

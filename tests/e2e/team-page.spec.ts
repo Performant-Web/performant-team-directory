@@ -2,6 +2,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { openMember, updateMember } from './utils/member-screen';
 import type { Browser, BrowserContext } from '@playwright/test';
 
 // The visitor's page (SPEC §12): P3, P4, P5, F1, F4, F6, F8, §6.1, §6.3 to §6.6, §6.8.
@@ -74,11 +75,10 @@ test.describe( 'Team page, seen by a visitor', () => {
 		// The Details box is a classic form, out of reach of REST: fill it in once.
 		const admin = await browser.newContext( { baseURL: process.env.WP_BASE_URL || 'http://localhost:8889', storageState: process.env.STORAGE_STATE_PATH } );
 		const screen = await admin.newPage();
-		await screen.goto( `/wp-admin/post.php?post=${ ana.id }&action=edit` );
+		await openMember( screen, ana.id );
 		await screen.getByLabel( 'Email', { exact: true } ).fill( EMAIL );
 		await screen.getByLabel( 'Show the email on the page' ).check();
-		await screen.locator( '#publish' ).click();
-		await expect( screen.locator( '#message.updated' ) ).toBeVisible();
+		await updateMember( screen );
 		await admin.close();
 
 		const page = await requestUtils.createPage( {

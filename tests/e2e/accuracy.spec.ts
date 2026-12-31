@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { Browser, BrowserContext } from '@playwright/test';
+import { openMember } from './utils/member-screen';
 import {
 	createBulkMembers,
 	createDepartment,
@@ -156,11 +157,11 @@ test.describe.serial( 'Accuracy: the screens against WP-CLI', () => {
 		seed( attachmentId );
 		const hint = page.locator( '.perfteam-alt-hint' );
 		expect( postMeta( attachmentId, '_wp_attachment_image_alt' ) ).toBe( '' );
-		await page.goto( `/wp-admin/post.php?post=${ photoMemberId }&action=edit` );
+		await openMember( page, photoMemberId );
 		await expect( hint ).toBeVisible();
 
 		setPostMeta( attachmentId, '_wp_attachment_image_alt', 'A smiling person' );
-		await page.goto( `/wp-admin/post.php?post=${ photoMemberId }&action=edit` );
+		await openMember( page, photoMemberId );
 		await expect( hint ).toHaveCount( 0 );
 	} );
 

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from '../utils/debug-log';
+import { openDetails } from '../utils/member-screen';
 import { setPluginStatus } from '../utils/main-flow';
 
 // Visual regression (QUALITY §2, STANDARDS §7.5): the member list, the member edit screen's Details box
@@ -58,6 +59,9 @@ test.describe( 'Admin screens, visual', () => {
 			test( `${ screen.name }, ${ direction }`, async ( { admin, page } ) => {
 				rtl( direction === 'rtl' );
 				await admin.visitAdminPage( screen.page, screen.query );
+				if ( screen.name === 'edit' ) {
+					await openDetails( page ); // the block editor keeps the meta boxes collapsed
+				}
 				const html = expect( page.locator( 'html' ) );
 				await ( direction === 'rtl' ? html.toHaveAttribute( 'dir', 'rtl' ) : html.not.toHaveAttribute( 'dir', 'rtl' ) );
 				await steady( page );
