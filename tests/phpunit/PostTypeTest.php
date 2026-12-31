@@ -200,14 +200,12 @@ class PostTypeTest extends WP_UnitTestCase {
 		$this->assertCount( 2, wp_list_pluck( $this->visitor_items(), 'id' ) );
 	}
 
-	public function test_visitor_gets_rendered_long_bio_with_emails_encoded() {
+	public function test_visitor_gets_rendered_long_bio_with_emails_as_typed() {
 		$id     = $this->member( array( 'post_content' => '<p>Long bio, write to ana@example.com</p>' ) );
 		$result = $this->visitor_single( $id );
 		$this->assertSame( 200, $result['status'] );
 		$this->assertSame( array( 'rendered', 'protected' ), array_keys( $result['data']['content'] ) );
-		$this->assertStringContainsString( 'Long bio', $result['data']['content']['rendered'] );
-		$this->assertStringNotContainsString( 'ana@example.com', wp_json_encode( $result['data'] ) );
-		$this->assertStringContainsString( 'ana@example.com', html_entity_decode( $result['data']['content']['rendered'] ) );
+		$this->assertStringContainsString( 'Long bio, write to ana@example.com', $result['data']['content']['rendered'] );
 	}
 
 	public function test_draft_long_bio_is_not_given_to_a_visitor() {

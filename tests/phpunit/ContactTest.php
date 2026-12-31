@@ -150,17 +150,4 @@ class ContactTest extends WP_UnitTestCase {
 		);
 		return $id;
 	}
-
-	public function test_protect_emails_encodes_every_address(): void {
-		$html = Contact::protect_emails( '<p>ana@example.com and <a href="mailto:bo.k+x@mail.example.org">Bo</a></p>' );
-		$this->assertStringNotContainsString( 'ana@example.com', $html );
-		$this->assertStringNotContainsString( 'bo.k+x@mail.example.org', $html );
-		$decoded = rawurldecode( html_entity_decode( $html ) );
-		$this->assertSame( '<p>ana@example.com and <a href="mailto:bo.k+x@mail.example.org">Bo</a></p>', $decoded );
-	}
-
-	public function test_protect_emails_leaves_other_text_alone(): void {
-		$this->assertSame( '<p>No address here.</p>', Contact::protect_emails( '<p>No address here.</p>' ) );
-		$this->assertSame( 'Follow @ana and ana@localhost', Contact::protect_emails( 'Follow @ana and ana@localhost' ) );
-	}
 }

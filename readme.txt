@@ -30,7 +30,7 @@ Each member also has the editor, for a longer bio. When there is one, the member
 
 A team page shows personal details. Get each person's agreement before you publish their details. To take a person off the page but keep their details, set them to Draft. To remove their data, delete their member post; the photo stays in the Media Library, so delete it there too.
 
-Email addresses typed into a member's longer bio are encoded in the page, as the contact email is, so address-harvesting bots can't read them from the HTML. The longer bio of a published member is also given by the site's REST API, with its email addresses encoded the same way.
+The longer bio is printed as you typed it, like any post content; only the contact email field is encoded. The longer bio of a published member is also given by the site's REST API.
 
 == Frequently Asked Questions ==
 
@@ -47,8 +47,7 @@ Yes. Put `[perfteam_directory]` in a classic editor, a Text widget or a page bui
 == Changelog ==
 
 = 0.3.0 =
-* New: a longer bio for each member, written in the editor. It shows on the member's own page in place of the short bio; the cards in the block and the shortcode keep the short bio. Email addresses in it are encoded, as the contact email is.
-
+* New: a longer bio for each member, written in the editor. It shows on the member's own page in place of the short bio; the cards in the block and the shortcode keep the short bio.
 = 0.2.0 =
 * New: a page for each member, at `/team/<name>/`. Off by default; turn it on under Team Members → Settings. It shows the photo, role, departments, bio and the contact details you chose to show. Drafts, pending, private and password-protected members get a "not found" page, and member pages are not added to your sitemap.
 * New: "Link names to member pages" on the Team Directory block and on the shortcode.

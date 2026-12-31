@@ -67,7 +67,7 @@ final class Single {
 		if ( ! $post instanceof WP_Post ) {
 			return $content;
 		}
-		$long_bio = '' !== trim( $post->post_content ) ? Contact::protect_emails( wp_kses_post( $content ) ) : '';
+		$long_bio = '' !== trim( $post->post_content ) ? wp_kses_post( $content ) : '';
 		return Card::page( $post, $long_bio );
 	}
 

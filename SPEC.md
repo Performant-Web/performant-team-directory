@@ -93,7 +93,7 @@ How these were chosen: searchers say "team members" and "staff"; "directory" sig
 
 On top of STANDARDS.md §1. Each has a test in §12.
 
-1. Print an email address as plain text in the page's HTML, in the link text or the link address (F5).
+1. Print an email address as plain text in the page's HTML, in the link text or the link address (F5; the contact email field of F5 only: text the owner types into the long bio is printed as typed, §15 question 6).
 2. Show an email address, phone number or link the owner did not switch on for that person.
 3. Load a slider library, or any front-end script (v0.1 ships none).
 4. Print `Person` structured data of our own. Schema Markup prints it when it does; printing it from both would double it.
@@ -401,6 +401,7 @@ Edge cases to test: no members; one member; 100 and 101 members; a very long nam
 4. (v0.2) Should a member's page ask search engines not to index it? The default recommended here: leave it to the owner's SEO plugin, as for any page. The developer does not add a `noindex` unless Mike says so.
 5. (v0.2) Is the bio of 300 characters enough for a page of its own? **Decided (#105, Mike accepted the recommendation on #52):** yes for the card, no for the member's page. v0.3 adds the post content as the long bio, shown only on a member's own page (F11); the card keeps the excerpt of 300 characters or fewer.
 6. (v0.3) A link or an email typed into the long bio is kept by `wp_kses_post` and printed on the member's own page. §6.1 and §6.2 name the email and link fields, not the bio text. Should the bio strip them? Decision for Mike before the v0.3 build is filed.
+   **Answered (#108, Mike, 2026-12-31):** the bio is printed as typed; links and email addresses in it are neither encoded nor stripped. `wp_kses_post` and the `the_content` filters still apply, so a `<script>` is removed. The contact email field of F5 keeps `antispambot()`. The bio's email addresses are the owner's own content (P1), not our output.
 
 ## 16. Sources
 
