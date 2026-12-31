@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { openMember } from '../utils/member-screen';
 import { setPluginStatus } from '../utils/main-flow';
 
 // Org pain suite, accessibility (QUALITY §3, SPEC §6 F2, CORE C3): axe-core on each of our admin screens,
@@ -49,9 +50,8 @@ test.describe( 'Org pain suite: accessibility', () => {
 		await expectAccessible( page, 'member-list' );
 	} );
 
-	test( 'the member edit screen, with the Details box', async ( { admin, page } ) => {
-		await admin.visitAdminPage( 'post-new.php', 'post_type=perfteam_member' );
-		await expect( page.locator( '#perfteam_details' ) ).toBeVisible();
+	test( 'the member edit screen, with the Details box', async ( { page } ) => {
+		await openMember( page );
 		await expectAccessible( page, 'member-edit' );
 	} );
 

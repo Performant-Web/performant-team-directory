@@ -1,5 +1,6 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { Browser, BrowserContext } from '@playwright/test';
+import { openMember, updateMember } from './utils/member-screen';
 import { testsCli } from './utils/debug-log';
 
 // A member's own page (SPEC §8 F11, §12 v0.2; §6.4 no Person data, §7 404s and no sitemap entries).
@@ -62,10 +63,9 @@ test.describe( 'Member page, seen by a visitor', () => {
 		// The role is a classic-form field, out of REST by design (Fields.php).
 		const admin = await adminContext( browser );
 		const screen = await admin.newPage();
-		await screen.goto( `/wp-admin/post.php?post=${ anaId }&action=edit` );
+		await openMember( screen, anaId );
 		await screen.getByLabel( 'Role', { exact: true } ).fill( ANA.role );
-		await screen.locator( '#publish' ).click();
-		await expect( screen.locator( '#message.updated' ) ).toBeVisible();
+		await updateMember( screen );
 		await admin.close();
 
 		const page = await requestUtils.createPage( {
