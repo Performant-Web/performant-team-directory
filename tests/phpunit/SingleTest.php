@@ -272,16 +272,15 @@ class SingleTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'perfteam__bio', $this->body( '/team/ana-silva/' ) );
 	}
 
-	public function test_emails_in_long_bio_are_encoded_and_links_kept(): void {
+	public function test_emails_in_long_bio_are_printed_as_typed_and_script_removed(): void {
 		$this->enable();
-		$content = '<p>Write to ana@example.com or <a href="mailto:ana@example.com">mail</a>. See <a href="https://example.org">site</a>.</p>';
+		$content = '<p>Write to ana@example.com or <a href="mailto:ana@example.com">mail</a>. See <a href="https://example.org">site</a>.</p><script>alert(1)</script>';
 		$this->member( array( 'post_content' => $content ) );
 		$html = $this->body( '/team/ana-silva/' );
-		$this->assertStringNotContainsString( 'ana@example.com', $html );
+		$this->assertStringContainsString( 'Write to ana@example.com', $html );
+		$this->assertStringContainsString( 'href="mailto:ana@example.com"', $html );
 		$this->assertStringContainsString( 'href="https://example.org"', $html );
-		$decoded = html_entity_decode( $html );
-		$this->assertStringContainsString( 'Write to ana@example.com', $decoded );
-		$this->assertStringContainsString( 'href="mailto:ana@example.com"', $decoded );
+		$this->assertStringNotContainsString( '<script>alert(1)</script>', $html );
 	}
 
 	/**

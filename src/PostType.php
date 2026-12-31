@@ -158,14 +158,14 @@ final class PostType {
 	}
 
 	/**
-	 * The long bio as a visitor gets it: the rendered HTML with every email address encoded (SPEC §6.1), nothing raw.
+	 * The long bio as a visitor gets it: WordPress's own rendered content, as the owner typed it (SPEC §15 Q6).
 	 *
 	 * @param array<string, mixed> $content The response's content field.
 	 * @return array{rendered: string, protected: bool}
 	 */
 	private static function public_content( array $content ): array {
 		return array(
-			'rendered'  => Contact::protect_emails( (string) ( $content['rendered'] ?? '' ) ),
+			'rendered'  => (string) ( $content['rendered'] ?? '' ),
 			'protected' => ! empty( $content['protected'] ),
 		);
 	}
