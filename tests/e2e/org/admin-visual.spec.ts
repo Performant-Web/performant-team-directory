@@ -29,6 +29,21 @@ async function steady( page: Page ): Promise< void > {
 	await page.evaluate( () => document.fonts.ready );
 }
 
+/**
+ * The editor remembers its layout as user preferences (fullscreen mode, the settings sidebar), and other specs
+ * change them: block-editor.spec.ts opens the sidebar, and the e2e utilities turn fullscreen mode off.
+ * The Details box is as wide as the editor, so set the layout a new user gets (fullscreen, sidebar open),
+ * which is the one the baselines show. The shot then does not depend on which spec ran first.
+ */
+async function newUserLayout( page: Page ): Promise< void > {
+	await page.evaluate( () => {
+		const { dispatch } = ( window as any ).wp.data;
+		dispatch( 'core/preferences' ).set( 'core/edit-post', 'fullscreenMode', true );
+		dispatch( 'core/interface' ).enableComplementaryArea( 'core', 'edit-post/document' );
+	} );
+	await expect( page.locator( '.interface-interface-skeleton__sidebar' ) ).toBeVisible();
+}
+
 const SCREENS = [
 	{ name: 'list', page: 'edit.php', query: 'post_type=perfteam_member', shoot: '#wpbody-content .wrap' },
 	{ name: 'edit', page: 'post-new.php', query: 'post_type=perfteam_member', shoot: '#perfteam_details' },
@@ -61,6 +76,7 @@ test.describe( 'Admin screens, visual', () => {
 				await admin.visitAdminPage( screen.page, screen.query );
 				if ( screen.name === 'edit' ) {
 					await openDetails( page ); // the block editor keeps the meta boxes collapsed
+					await newUserLayout( page );
 				}
 				const html = expect( page.locator( 'html' ) );
 				await ( direction === 'rtl' ? html.toHaveAttribute( 'dir', 'rtl' ) : html.not.toHaveAttribute( 'dir', 'rtl' ) );
