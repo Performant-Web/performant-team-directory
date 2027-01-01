@@ -244,6 +244,15 @@ test.describe( 'Team page, layout', () => {
 			await route.continue();
 		} );
 
+		// PROOF ONLY, not for main: the card without width, height or aspect-ratio.
+		await page.route( pageUrl, async ( route ) => {
+			const response = await route.fetch();
+			const body = ( await response.text() )
+				.replace( /<img[^>]*perfteam__photo[^>]*>/g, ( img ) => img.replace( / (width|height)="\d+"/g, '' ) )
+				.replace( '</head>', '<style>.perfteam__photo{aspect-ratio:auto!important}</style></head>' );
+			await route.fulfill( { response, body } );
+		} );
+
 		await page.addInitScript( ( block: string ) => {
 			const win = window as unknown as { perfteamShift: number; perfteamShifts: number };
 			win.perfteamShift = 0;
