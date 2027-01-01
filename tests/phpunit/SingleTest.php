@@ -28,6 +28,7 @@ class SingleTest extends WP_UnitTestCase {
 	public function tear_down() {
 		remove_all_filters( 'perfteam_single_base' );
 		remove_action( 'template_redirect', array( Single::class, 'guard' ), 1 );
+		remove_filter( 'old_slug_redirect_post_id', array( Single::class, 'old_slug_target' ) );
 		remove_filter( 'the_content', array( Single::class, 'content' ), 20 );
 		delete_option( 'perfteam_single_pages' );
 		parent::tear_down();
@@ -36,6 +37,7 @@ class SingleTest extends WP_UnitTestCase {
 	private function enable( bool $on = true ): void {
 		update_option( 'perfteam_single_pages', $on );
 		remove_action( 'template_redirect', array( Single::class, 'guard' ), 1 );
+		remove_filter( 'old_slug_redirect_post_id', array( Single::class, 'old_slug_target' ) );
 		remove_filter( 'the_content', array( Single::class, 'content' ), 20 );
 		Single::init();
 		unregister_post_type( PostType::POST_TYPE );
@@ -322,6 +324,108 @@ class SingleTest extends WP_UnitTestCase {
 		$this->body( '/team/ana-silva/' );
 		$this->body( '/plain-post/' );
 		$this->assertLessThanOrEqual( 3, $measure( '/team/ana-silva/' ) - $measure( '/plain-post/' ) );
+	}
+
+	/**
+	 * Run template_redirect and return where core would redirect, or null. Core exits after a redirect,
+	 * so the wp_redirect filter throws to stop the request here and is caught.
+	 */
+	private function redirect_target(): ?string {
+		$target = null;
+		$stop   = function ( $location ) use ( &$target ) {
+			$target = (string) $location;
+			throw new \RuntimeException( 'redirect sent' );
+		};
+		add_filter( 'wp_redirect', $stop );
+		try {
+			do_action( 'template_redirect' );
+		} catch ( \RuntimeException $e ) {
+			// The redirect was sent; $target holds its address.
+			unset( $e );
+		}
+		remove_filter( 'wp_redirect', $stop );
+		return $target;
+	}
+
+	/**
+	 * F11 box 1: a title change with the post name kept leaves the old address working.
+	 */
+	public function test_title_change_keeps_the_old_address_working(): void {
+		$this->enable();
+		$id = $this->member();
+		wp_update_post(
+			array(
+				'ID'         => $id,
+				'post_title' => 'Ana Souza',
+			)
+		);
+		$this->assertNotEmpty( $this->body( '/team/ana-silva/' ) );
+		$this->assertFalse( is_404() );
+		$this->assertSame( 'Ana Souza', get_the_title( $id ) );
+		$this->assertNull( $this->redirect_target() );
+	}
+
+	/**
+	 * F11 box 2: a changed post name sends the old address to the member's new address, with core's 301.
+	 */
+	public function test_post_name_change_redirects_the_old_address(): void {
+		$this->enable();
+		$id = $this->member();
+		wp_update_post(
+			array(
+				'ID'        => $id,
+				'post_name' => 'ana-souza',
+			)
+		);
+		$this->go_to( '/team/ana-silva/' );
+		$this->assertTrue( is_404() );
+		$this->assertSame( get_permalink( $id ), $this->redirect_target() );
+		$this->assertNotEmpty( $this->body( '/team/ana-souza/' ) );
+		$this->assertFalse( is_404() );
+	}
+
+	/**
+	 * F11 box 2 for a member hidden after the change: a visitor gets a 404 and no redirect.
+	 */
+	public function test_hidden_member_after_name_change_is_404_with_no_redirect(): void {
+		$this->enable();
+		$id = $this->member();
+		wp_update_post(
+			array(
+				'ID'        => $id,
+				'post_name' => 'ana-souza',
+			)
+		);
+		wp_update_post(
+			array(
+				'ID'          => $id,
+				'post_status' => 'draft',
+			)
+		);
+		wp_set_current_user( 0 );
+		$this->go_to( '/team/ana-silva/' );
+		$this->assertTrue( is_404() );
+		$this->assertNull( $this->redirect_target() );
+		$this->assertSame( '', $this->body( '/team/ana-souza/' ) );
+	}
+
+	/**
+	 * F11 box 3: with the setting off, the old address is a 404 and nothing redirects to it.
+	 */
+	public function test_setting_off_old_address_is_404_with_no_redirect(): void {
+		$this->enable( false );
+		$id = $this->member();
+		wp_update_post(
+			array(
+				'ID'        => $id,
+				'post_name' => 'ana-souza',
+			)
+		);
+		// As test_on_then_off: the team/ rules can outlive the setting in this harness, so assert "not a member page".
+		$this->go_to( '/team/ana-silva/' );
+		$this->assertFalse( is_singular( PostType::POST_TYPE ) );
+		$this->assertNull( $this->redirect_target() );
+		$this->assertSame( 'publish', get_post_status( $id ) );
 	}
 
 	/**

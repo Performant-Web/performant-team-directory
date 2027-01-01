@@ -48,6 +48,7 @@ Yes. Put `[perfteam_directory]` in a classic editor, a Text widget or a page bui
 
 = 0.3.0 =
 * New: a longer bio for each member, written in the editor. It shows on the member's own page in place of the short bio; the cards in the block and the shortcode keep the short bio.
+* Member pages: when a member's name changes, the old `/team/<name>/` address redirects to the new one. A draft, pending, private or password-protected member's old address shows "not found" and does not redirect.
 = 0.2.0 =
 * New: a page for each member, at `/team/<name>/`. Off by default; turn it on under Team Members → Settings. It shows the photo, role, departments, bio and the contact details you chose to show. Drafts, pending, private and password-protected members get a "not found" page, and member pages are not added to your sitemap.
 * New: "Link names to member pages" on the Team Directory block and on the shortcode.
