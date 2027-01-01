@@ -25,7 +25,7 @@ function visitorContext( browser: Browser, javaScriptEnabled = true ): Promise< 
 }
 
 /** A 4000 x 3000 JPEG made in the browser, so no binary is committed (SPEC F8). */
-async function bigJpeg( browser: Browser ): Promise< string > {
+async function bigJpeg( browser: Browser, name = PHOTO ): Promise< string > {
 	const page = await browser.newPage( { storageState: { cookies: [], origins: [] } } );
 	const base64 = await page.evaluate( () => {
 		const canvas = document.createElement( 'canvas' );
@@ -39,7 +39,7 @@ async function bigJpeg( browser: Browser ): Promise< string > {
 		return canvas.toDataURL( 'image/jpeg' ).split( ',' )[ 1 ];
 	} );
 	await page.close();
-	const file = join( mkdtempSync( join( tmpdir(), 'perfteam-' ) ), PHOTO );
+	const file = join( mkdtempSync( join( tmpdir(), 'perfteam-' ) ), name );
 	writeFileSync( file, Buffer.from( base64, 'base64' ) );
 	return file;
 }
@@ -190,6 +190,104 @@ test.describe( 'Team page, seen by a visitor', () => {
 			}
 		}
 		expect( focused ).toEqual( expected );
+		await context.close();
+	} );
+} );
+
+// F8, P4, P6: given any photo, the block's layout shift is 0. Chromium's Layout Instability API,
+// the project bin/check runs; the logged total is the nightly record (bin/check --full).
+test.describe( 'Team page, layout', () => {
+	const LAYOUT_PHOTO = 'perfteamlayoutphoto.jpg';
+	const BLOCK = '.wp-block-performant-team-directory';
+	const memberIds: number[] = [];
+	let pageUrl = '';
+	let pageId = 0;
+
+	test.beforeAll( async ( { requestUtils, browser } ) => {
+		const rest: Rest = ( args ) => requestUtils.rest( args as never );
+		const photo = await requestUtils.uploadMedia( await bigJpeg( browser, LAYOUT_PHOTO ) );
+		// Six or more, so the lower rows are below the fold and lazy (F8).
+		for ( let i = 1; i <= 9; i++ ) {
+			const member = await rest( {
+				method: 'POST',
+				path: '/wp/v2/perfteam_member',
+				data: { title: `Layout Person ${ i }`, status: 'publish', featured_media: photo.id },
+			} );
+			memberIds.push( member.id );
+		}
+		const page = await requestUtils.createPage( {
+			title: 'Layout team page',
+			status: 'publish',
+			content: '<!-- wp:performant/team-directory /-->',
+		} );
+		pageId = page.id;
+		pageUrl = page.link;
+	} );
+
+	test.afterAll( async ( { requestUtils } ) => {
+		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/pages/${ pageId }`, params: { force: true } } );
+		for ( const id of memberIds ) {
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/perfteam_member/${ id }`, params: { force: true } } );
+		}
+	} );
+
+	test( 'photos cause no layout shift in the block', async ( { browser } ) => {
+		const context = await visitorContext( browser );
+		const page = await context.newPage();
+
+		// A local server sends the photos before the first paint, where a shift is never reported.
+		// Hold them until the cards are painted: the case width and height exist for, on every run.
+		let release = () => {};
+		const painted = new Promise< void >( ( resolve ) => ( release = resolve ) );
+		await page.route( `**/*${ LAYOUT_PHOTO.replace( '.jpg', '' ) }*`, async ( route ) => {
+			await painted;
+			await route.continue();
+		} );
+
+		await page.addInitScript( ( block: string ) => {
+			const win = window as unknown as { perfteamShift: number; perfteamShifts: number };
+			win.perfteamShift = 0;
+			win.perfteamShifts = 0;
+			new PerformanceObserver( ( list ) => {
+				for ( const entry of list.getEntries() as unknown as Array< { value: number; hadRecentInput: boolean; sources?: Array< { node?: Node | null } > } > ) {
+					const ours = ( entry.sources ?? [] ).some( ( source ) => {
+						const node = source.node;
+						const el = node instanceof Element ? node : node?.parentElement;
+						return !! el?.closest( block );
+					} );
+					if ( ! entry.hadRecentInput && ours ) {
+						win.perfteamShift += entry.value;
+						win.perfteamShifts++;
+					}
+				}
+			} ).observe( { type: 'layout-shift', buffered: true } );
+		}, BLOCK );
+
+		await page.goto( pageUrl, { waitUntil: 'domcontentloaded' } );
+		await expect( page.getByRole( 'heading', { name: 'Layout Person 1', exact: true } ) ).toBeVisible();
+		await page.evaluate( () => new Promise( ( resolve ) => requestAnimationFrame( () => requestAnimationFrame( resolve ) ) ) );
+		release();
+		await page.waitForLoadState( 'load' );
+
+		// Scroll to the bottom and back so the lazy photos load too.
+		await page.evaluate( () => window.scrollTo( 0, document.documentElement.scrollHeight ) );
+		const photos = page.locator( `${ BLOCK } img.perfteam__photo` );
+		await expect( photos ).toHaveCount( memberIds.length );
+		for ( const img of await photos.all() ) {
+			await expect( img ).toHaveJSProperty( 'complete', true );
+			await expect.poll( () => img.evaluate( ( el ) => ( el as HTMLImageElement ).naturalWidth ) ).toBeGreaterThan( 0 );
+		}
+		await page.evaluate( () => window.scrollTo( 0, 0 ) );
+		await page.waitForLoadState( 'networkidle' );
+		await page.evaluate( () => new Promise( ( resolve ) => requestAnimationFrame( () => requestAnimationFrame( resolve ) ) ) );
+
+		const { shift, count } = await page.evaluate( () => {
+			const win = window as unknown as { perfteamShift: number; perfteamShifts: number };
+			return { shift: win.perfteamShift, count: win.perfteamShifts };
+		} );
+		console.log( `F8: the block's layout shift with ${ memberIds.length } photos is ${ shift } (${ count } shifts)` );
+		expect( shift, "the block's layout shift" ).toBe( 0 );
+
 		await context.close();
 	} );
 } );
