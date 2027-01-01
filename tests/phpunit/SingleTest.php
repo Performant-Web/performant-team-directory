@@ -323,4 +323,72 @@ class SingleTest extends WP_UnitTestCase {
 		$this->body( '/plain-post/' );
 		$this->assertLessThanOrEqual( 3, $measure( '/team/ana-silva/' ) - $measure( '/plain-post/' ) );
 	}
+
+	/**
+	 * Switch to a site and set up its permalinks and setting as that site has them. WordPress keeps
+	 * rewrite rules in one global object, so a site must not inherit the rules the last site built.
+	 *
+	 * @param int  $blog The site to switch to.
+	 * @param bool $on   Whether the member-page setting is on there.
+	 */
+	private function on_site( int $blog, bool $on = true ): void {
+		switch_to_blog( $blog );
+		$GLOBALS['wp_rewrite'] = new \WP_Rewrite(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$this->enable( $on );
+	}
+
+	/**
+	 * F11 on multisite: the same post name is a member page on the site that has the setting on, and a 404 where it is off.
+	 */
+	public function test_multisite_address_follows_each_sites_setting(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$on  = self::factory()->blog->create();
+		$off = self::factory()->blog->create();
+
+		$this->on_site( $on, true );
+		$this->member();
+		$this->go_to( '/team/ana-silva/' );
+		$this->assertTrue( is_singular( PostType::POST_TYPE ) );
+		$this->assertFalse( is_404() );
+		restore_current_blog();
+
+		$this->on_site( $off, false );
+		$this->member();
+		$this->go_to( '/team/ana-silva/' );
+		$this->assertTrue( is_404() );
+		$this->assertFalse( is_singular( PostType::POST_TYPE ) );
+		restore_current_blog();
+	}
+
+	/**
+	 * F11 on multisite: turning the setting off on one site 404s its addresses and deletes no member, on either site.
+	 */
+	public function test_multisite_turning_off_keeps_members_on_every_site(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$on    = self::factory()->blog->create();
+		$other = self::factory()->blog->create();
+		$ids   = array();
+
+		foreach ( array( $on, $other ) as $blog ) {
+			$this->on_site( $blog, true );
+			$ids[ $blog ] = $this->member();
+			restore_current_blog();
+		}
+
+		$this->on_site( $on, false );
+		$this->go_to( '/team/ana-silva/' );
+		$this->assertFalse( is_singular( PostType::POST_TYPE ) );
+		$this->assertSame( 'publish', get_post_status( $ids[ $on ] ) );
+		restore_current_blog();
+
+		$this->on_site( $other, true );
+		$this->assertSame( 'publish', get_post_status( $ids[ $other ] ) );
+		$this->go_to( '/team/ana-silva/' );
+		$this->assertTrue( is_singular( PostType::POST_TYPE ) );
+		restore_current_blog();
+	}
 }
