@@ -25,6 +25,7 @@ final class Single {
 			return;
 		}
 		add_action( 'template_redirect', array( __CLASS__, 'guard' ), 1 );
+		add_filter( 'old_slug_redirect_post_id', array( __CLASS__, 'old_slug_target' ) );
 		add_filter( 'the_content', array( __CLASS__, 'content' ), 20 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 	}
@@ -41,12 +42,36 @@ final class Single {
 		if ( ! $post instanceof WP_Post ) {
 			return;
 		}
-		if ( ( 'publish' === $post->post_status && '' === $post->post_password ) || current_user_can( 'edit_post', $post->ID ) ) {
+		if ( self::may_show( $post ) ) {
 			return;
 		}
 		$wp_query->set_404();
 		status_header( 404 );
 		nocache_headers();
+	}
+
+	/**
+	 * Core sends a renamed member's old address to the member's page. Only a member the visitor may see
+	 * is a target: a hidden one gives no redirect, so the old address stays a 404 (F11, §6.6).
+	 *
+	 * @param int $id The post core found by its old slug.
+	 * @return int The post to redirect to, or 0 for none.
+	 */
+	public static function old_slug_target( $id ): int {
+		$post = get_post( (int) $id );
+		if ( ! $post instanceof WP_Post || PostType::POST_TYPE !== $post->post_type ) {
+			return (int) $id;
+		}
+		return self::may_show( $post ) ? (int) $id : 0;
+	}
+
+	/**
+	 * Whether a visitor may see this member: published, no password, or the user may edit it.
+	 *
+	 * @param WP_Post $post The member.
+	 */
+	private static function may_show( WP_Post $post ): bool {
+		return ( 'publish' === $post->post_status && '' === $post->post_password ) || current_user_can( 'edit_post', $post->ID );
 	}
 
 	/**
