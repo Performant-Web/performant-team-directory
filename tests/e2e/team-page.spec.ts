@@ -272,7 +272,10 @@ test.describe( 'Team page, layout', () => {
 		// Scroll to the bottom and back so the lazy photos load too.
 		await page.evaluate( () => window.scrollTo( 0, document.documentElement.scrollHeight ) );
 		const photos = page.locator( `${ BLOCK } img.perfteam__photo` );
-		await expect( photos ).toHaveCount( memberIds.length );
+		// At least this describe's members: the visitor tests above leave a member with a photo too.
+		await expect( page.getByRole( 'heading', { name: `Layout Person ${ memberIds.length }`, exact: true } ) ).toBeAttached();
+		const total = await photos.count();
+		expect( total, 'photos in the block' ).toBeGreaterThanOrEqual( memberIds.length );
 		for ( const img of await photos.all() ) {
 			await expect( img ).toHaveJSProperty( 'complete', true );
 			await expect.poll( () => img.evaluate( ( el ) => ( el as HTMLImageElement ).naturalWidth ) ).toBeGreaterThan( 0 );
@@ -285,7 +288,7 @@ test.describe( 'Team page, layout', () => {
 			const win = window as unknown as { perfteamShift: number; perfteamShifts: number };
 			return { shift: win.perfteamShift, count: win.perfteamShifts };
 		} );
-		console.log( `F8: the block's layout shift with ${ memberIds.length } photos is ${ shift } (${ count } shifts)` );
+		console.log( `F8: the block's layout shift with ${ total } photos is ${ shift } (${ count } shifts)` );
 		expect( shift, "the block's layout shift" ).toBe( 0 );
 
 		await context.close();
