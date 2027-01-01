@@ -249,4 +249,32 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertArrayHasKey( Settings::SINGLE, $registered );
 		$this->assertSame( Settings::GROUP, $registered[ Settings::SINGLE ]['group'] );
 	}
+
+	/**
+	 * F11 on multisite: the setting and the rewrite rules are per site. Saving on site one leaves site two alone.
+	 */
+	public function test_multisite_setting_and_rewrite_rules_are_per_site(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$one = self::factory()->blog->create();
+		$two = self::factory()->blog->create();
+
+		switch_to_blog( $two );
+		update_option( 'rewrite_rules', array( 'sentinel' => 'two' ) );
+		restore_current_blog();
+
+		switch_to_blog( $one );
+		update_option( Settings::SINGLE, true );
+		restore_current_blog();
+
+		switch_to_blog( $two );
+		$this->assertFalse( get_option( Settings::SINGLE, false ) );
+		$this->assertSame( array( 'sentinel' => 'two' ), get_option( 'rewrite_rules' ) );
+		restore_current_blog();
+
+		switch_to_blog( $one );
+		$this->assertTrue( (bool) get_option( Settings::SINGLE, false ) );
+		restore_current_blog();
+	}
 }
