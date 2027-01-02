@@ -135,7 +135,21 @@ final class Block {
 
 		wp_enqueue_style( self::STYLE_HANDLE );
 
-		return '<div ' . get_block_wrapper_attributes() . '>' . $html . '</div>';
+		return '<div ' . self::wrapper_attributes() . '>' . $html . '</div>';
+	}
+
+	/**
+	 * The block wrapper's attributes, when WordPress is rendering a block.
+	 *
+	 * The shortcode prints the same markup outside a block. There WordPress 6.8 reads
+	 * WP_Block_Supports::$block_to_render['blockName'] on null, a PHP warning on every page with the
+	 * shortcode; later versions return '' for it, so this changes no output.
+	 */
+	private static function wrapper_attributes(): string {
+		if ( ! \WP_Block_Supports::$block_to_render ) {
+			return '';
+		}
+		return get_block_wrapper_attributes();
 	}
 
 	/**
