@@ -162,8 +162,7 @@ class SettingsTest extends WP_UnitTestCase {
 		if ( ! class_exists( 'WP_Privacy_Policy_Content' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/class-wp-privacy-policy-content.php';
 		}
-		$property = new \ReflectionProperty( 'WP_Privacy_Policy_Content', 'policy_content' );
-		$property->setAccessible( true );
+		$property = perfteam_accessible( new \ReflectionProperty( 'WP_Privacy_Policy_Content', 'policy_content' ) );
 		$property->setValue( null, array() );
 
 		// WordPress accepts the text only during admin_init, which is where init() hooks it.
