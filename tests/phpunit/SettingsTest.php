@@ -35,6 +35,12 @@ class SettingsTest extends WP_UnitTestCase {
 		unregister_setting( Settings::GROUP, Settings::OPTION );
 		remove_all_filters( 'perfteam_capability' );
 		set_current_screen( 'front' );
+		// A failed assertion can leave a test on another site; put the request back on the main site.
+		if ( is_multisite() ) {
+			while ( ms_is_switched() ) {
+				restore_current_blog();
+			}
+		}
 		parent::tear_down();
 	}
 
@@ -263,8 +269,11 @@ class SettingsTest extends WP_UnitTestCase {
 		update_option( 'rewrite_rules', array( 'sentinel' => 'two' ) );
 		restore_current_blog();
 
+		// Seed site one's own rules so the test shows they are emptied, not merely left alone.
 		switch_to_blog( $one );
+		update_option( 'rewrite_rules', array( 'sentinel' => 'one' ) );
 		update_option( Settings::SINGLE, true );
+		$this->assertFalse( get_option( 'rewrite_rules' ) );
 		restore_current_blog();
 
 		switch_to_blog( $two );

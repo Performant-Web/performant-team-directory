@@ -19,6 +19,13 @@ use WP_UnitTestCase;
  */
 class SingleTest extends WP_UnitTestCase {
 
+	/**
+	 * The rewrite object the test started with, kept so tear_down can put it back.
+	 *
+	 * @var \WP_Rewrite|null
+	 */
+	private $original_rewrite = null;
+
 	public function set_up() {
 		parent::set_up();
 		Card::register_image_size();
@@ -26,6 +33,17 @@ class SingleTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
+		// A failed assertion can leave a test on another site; put the request back on the main site.
+		if ( is_multisite() ) {
+			while ( ms_is_switched() ) {
+				restore_current_blog();
+			}
+		}
+		if ( null !== $this->original_rewrite ) {
+			$GLOBALS['wp_rewrite'] = $this->original_rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+			$this->original_rewrite = null;
+		}
 		remove_all_filters( 'perfteam_single_base' );
 		remove_action( 'template_redirect', array( Single::class, 'guard' ), 1 );
 		remove_filter( 'old_slug_redirect_post_id', array( Single::class, 'old_slug_target' ) );
@@ -437,6 +455,9 @@ class SingleTest extends WP_UnitTestCase {
 	 */
 	private function on_site( int $blog, bool $on = true ): void {
 		switch_to_blog( $blog );
+		if ( null === $this->original_rewrite ) {
+			$this->original_rewrite = $GLOBALS['wp_rewrite'];
+		}
 		$GLOBALS['wp_rewrite'] = new \WP_Rewrite(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$this->enable( $on );
 	}
